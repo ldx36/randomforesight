@@ -56,3 +56,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: build/libs/*.jar
+          # 未配置 STS_LIBS_BASE64 时本工作流不会产出 jar（见上一步），
+          # 允许没有文件可附，避免把 release 步骤标成失败
+          fail_on_unmatched_files: false

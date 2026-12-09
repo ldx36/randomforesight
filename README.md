@@ -1,5 +1,7 @@
 # Random Foresight
 
+> 本仓库是 Random Foresight 的新官方源码仓库；旧仓库（ModinMobileSTS/SlaytheAmethystPlayerModCatalogue）已停止更新。
+
 A Slay the Spire mod that **previews the random outcomes you can still act on** — and lets you take back a Neow blessing and pick again.
 
 随机数局外预测与涅奥祝福的预测重选。
@@ -29,14 +31,21 @@ Open the mod badge in the main menu:
 - **Vanilla keyword tips** — off hides the vanilla card keyword tooltips (Block, Vulnerable …).
 - **Reset to default**
 
+## Download
+
+- **Steam Workshop（推荐，自动更新）**：<https://steamcommunity.com/sharedfiles/filedetails/?id=3853314714>
+- **GitHub Releases**：下载 `RandomForesight-1.1.0.jar` —— <https://github.com/ldx36/randomforesight/releases>
+
 ## Install
+
+Manual install (if not using the Workshop):
 
 1. Install **ModTheSpire**, **BaseMod** (and **StSLib** if you use it for other mods).
 2. Drop `RandomForesight.jar` into `SlayTheSpire/mods/`.
 3. Launch the game through ModTheSpire and make sure the mod is checked.
 
 ## Repository layout
-src/randomforesight/          Java 8 sources (41 files)
+src/randomforesight/          Java 8 sources (42 files)
 resources/ModTheSpire.json    mod manifest that ends up in the jar root
 libs/                         put desktop-1.0.jar / ModTheSpire.jar / BaseMod.jar here (not committed)
 .github/workflows/build.yml   CI: builds the jar, attaches it to releases
