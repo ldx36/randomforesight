@@ -45,14 +45,14 @@ build.gradle                  plain Gradle (Java 8) build
 ## Build from source
 
 Requires a JDK 8. The mod compiles against the game jar plus ModTheSpire and BaseMod (BaseMod is the only mod dependency); none of those jars are redistributed here — drop them into `libs/` (see [`libs/README.md`](libs/README.md)), then:
-gradle build        # build/libs/RandomForesight-1.0.0.jar
+gradle build        # build/libs/RandomForesight-1.1.0.jar
 gradle dist         # also copy build/libs/RandomForesight.jar
 
 No Gradle wrapper is committed, so use a local Gradle 7+ (`gradle wrapper` will generate one if you prefer). The produced jar is a plain JAR whose root contains `ModTheSpire.json`:
 {
   "modid": "RandomForesight",
   "name": "随机数局外预测与涅奥祝福的预测重选",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author_list": ["九梦"],
   "description": "...",
   "dependencies": ["basemod"]
