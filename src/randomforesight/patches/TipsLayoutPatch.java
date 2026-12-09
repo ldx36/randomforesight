@@ -5,7 +5,10 @@ import com.evacipated.cardcrawl.modthespire.lib.ByRef;
 import com.evacipated.cardcrawl.modthespire.lib.SpirePatch2;
 import com.evacipated.cardcrawl.modthespire.lib.SpirePrefixPatch;
 import com.megacrit.cardcrawl.cards.AbstractCard;
+import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.helpers.TipHelper;
+import com.megacrit.cardcrawl.neow.NeowRoom;
+import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import randomforesight.Config;
 import randomforesight.OverlayLayout;
 import randomforesight.Reflect;
@@ -18,8 +21,8 @@ import java.util.ArrayList;
  * <p>{@code renderKeywords} 的 {@code x}/{@code y} 是提示框的锚点（左上角），直接改这两个值就能
  * 整体搬家，不缩放、不失真，比变换矩阵干净得多。按约定<b>只改 Y，X 保持原版</b>「贴着牌」的位置。</p>
  *
- * <p>正被绘制提示的那张牌从静态字段 {@code TipHelper.card} 读（{@link Reflect#getStatic}），
- * 因此手牌、事件对话等其它场景的提示不会被误改：只有和「我们的预测卡」同一侧时才会动。</p>
+ * <p>预测卡只会出现在选牌网格（变形、尖端设计师全套服务）与涅奥祝福界面；
+ * 其它场景（战斗手牌、商店、奖励等）没有预测卡，一律不动原版提示。</p>
  */
 @SpirePatch2(clz = TipHelper.class, method = "renderKeywords",
         paramtypez = {float.class, float.class, SpriteBatch.class, ArrayList.class})
@@ -29,6 +32,12 @@ public class TipsLayoutPatch {
     public static void Prefix(@ByRef float[] x, @ByRef float[] y, ArrayList<String> keywords) {
         try {
             if (keywords == null || keywords.isEmpty()) {
+                return;
+            }
+            // 只在真正会画预测卡的场景里挪提示（见类注释）
+            AbstractRoom room = AbstractDungeon.getCurrRoom();
+            if (AbstractDungeon.screen != AbstractDungeon.CurrentScreen.GRID
+                    && !(room instanceof NeowRoom)) {
                 return;
             }
             Object cardObj = Reflect.getStatic(TipHelper.class, "card");

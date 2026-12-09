@@ -25,8 +25,16 @@ public class ButtonEffectPatch {
                 }
                 return SpireReturn.Continue();
             }
-            if (NeowState.handleUndoClick(__instance, buttonPressed)) {
-                return SpireReturn.Return(null);
+            try {
+                if (NeowState.handleUndoClick(__instance, buttonPressed)) {
+                    return SpireReturn.Return(null);
+                }
+            } catch (Throwable undone) {
+                // 「撤回」行是我们注入的按钮，原版不认识这个下标：
+                // 撤回中途失败就吞掉这次点击（玩家可以再点一次），绝不让原版 buttonEffect 接手
+                if (buttonPressed == 1) {
+                    return SpireReturn.Return(null);
+                }
             }
             if (NeowState.phase == NeowState.Phase.CHOOSING
                     && buttonPressed >= 0

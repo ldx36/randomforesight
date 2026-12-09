@@ -39,6 +39,8 @@ public class PercentSlider implements ScrollItem {
     private float handleX;
     private boolean grabbed = false;
     private int value;
+    /** 「标签 + 数值」的显示文本，值变化时重建一次，避免每帧拼接。 */
+    private String displayText;
 
     public PercentSlider(String label, float posX, int min, int max, int center,
                          int initial, IntConsumer change) {
@@ -58,6 +60,7 @@ public class PercentSlider implements ScrollItem {
         this.sliderX = this.x - 11.0f * Settings.scale;
         this.value = clamp(initial);
         this.handleX = handleFor(this.value);
+        this.displayText = this.label + " " + this.value + this.suffix;
         this.hb = new Hitbox(42.0f * Settings.scale, 38.0f * Settings.scale);
         // 整条轨道都要能点/拖，宽度跟着 SLIDE_W 走，不能写死
         this.bgHb = new Hitbox((SLIDE_W + 22.0f) * Settings.scale, 38.0f * Settings.scale);
@@ -92,7 +95,7 @@ public class PercentSlider implements ScrollItem {
                 44.0f, 44.0f, Settings.scale, Settings.scale, 0.0f, 0, 0, 44, 44, false, false);
         // 标签和数值写在一起放在轨道右侧，例如「图片大小 75%」
         FontHelper.renderFontLeft(sb, FontHelper.tipBodyFont,
-                this.label + " " + this.value + this.suffix,
+                this.displayText,
                 this.sliderX + SLIDE_W * Settings.scale + 34.0f * Settings.scale, this.y,
                 this.grabbed ? Settings.GREEN_TEXT_COLOR : Settings.BLUE_TEXT_COLOR);
     }
@@ -104,9 +107,9 @@ public class PercentSlider implements ScrollItem {
         this.bgHb.update();
         if (this.grabbed) {
             if (InputHelper.isMouseDown) {
-                this.handleX = Math.min(this.sliderX + SLIDE_W * Settings.scale + 11.0f * Settings.scale,
+                this.handleX = Math.min(this.sliderX + SLIDE_W * Settings.scale,
                         Math.max(MathHelper.fadeLerpSnap(this.handleX, InputHelper.mX),
-                                this.sliderX + 11.0f * Settings.scale));
+                                this.sliderX));
             } else {
                 this.grabbed = false;
             }
@@ -117,6 +120,7 @@ public class PercentSlider implements ScrollItem {
         int current = valueFor(this.handleX);
         if (current != this.value) {
             this.value = current;
+            this.displayText = this.label + " " + this.value + this.suffix;
             if (this.change != null) {
                 this.change.accept(current);
             }
@@ -137,10 +141,14 @@ public class PercentSlider implements ScrollItem {
     public void setPercent(int percent) {
         this.value = clamp(percent);
         this.handleX = handleFor(this.value);
+        this.displayText = this.label + " " + this.value + this.suffix;
     }
 
     /** 100% 固定映射到滑条正中间，左半段是 min..center，右半段是 center..max。 */
     private float ratioFor(int percent) {
+        if (this.center <= this.min || this.center >= this.max) {
+            return 0.5f;
+        }
         if (percent <= this.center) {
             return 0.5f * (percent - (float) this.min) / (float) (this.center - this.min);
         }
@@ -148,11 +156,11 @@ public class PercentSlider implements ScrollItem {
     }
 
     private float handleFor(int percent) {
-        return this.sliderX + SLIDE_W * Settings.scale * ratioFor(percent) + 11.0f * Settings.scale;
+        return this.sliderX + SLIDE_W * Settings.scale * ratioFor(percent);
     }
 
     private int valueFor(float handle) {
-        float t = (handle - 11.0f * Settings.scale - this.sliderX) / (SLIDE_W * Settings.scale);
+        float t = (handle - this.sliderX) / (SLIDE_W * Settings.scale);
         t = Math.max(0.0f, Math.min(1.0f, t));
         int percent;
         if (t <= 0.5f) {

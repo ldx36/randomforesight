@@ -19,6 +19,7 @@ import com.megacrit.cardcrawl.relics.Astrolabe;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import com.megacrit.cardcrawl.screens.select.GridCardSelectScreen;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -36,7 +37,9 @@ public final class TransformPredictor {
     private static boolean astrolabeGrid = false;
 
     private static AbstractCard cachedOrigin = null;
-    private static int cachedSelected = -1;
+    /** 已选牌的浅拷贝：结果取决于「哪些牌被选」，只看数量会在「取消 A 改选 C」后复用旧结果。 */
+    private static List<AbstractCard> cachedPicked = null;
+    private static long cachedCounter = -1;
     private static AbstractCard cachedResult = null;
 
     private TransformPredictor() {
@@ -126,30 +129,53 @@ public final class TransformPredictor {
 
     private static void clearCache() {
         cachedOrigin = null;
-        cachedSelected = -1;
+        cachedPicked = null;
+        cachedCounter = -1;
         cachedResult = null;
     }
 
     // ------------------------------------------------------------------ 推算
 
-    /** 同一张牌 + 同样的已选数量只推算一次，避免每帧复制卡牌。 */
+    /**
+     * 同一张牌 + 同样的已选牌序列 + 随机数未被消耗过时直接复用；失败结果也缓存，
+     * 避免悬停期间每帧重算。缓存键里的 {@code counter} 保证真随机数一有消耗就重算。
+     */
     public static AbstractCard result(AbstractCard origin) {
         if (origin == null) {
             return null;
         }
         GridCardSelectScreen grid = AbstractDungeon.gridSelectScreen;
-        int selected = grid == null || grid.selectedCards == null ? 0 : grid.selectedCards.size();
-        if (cachedOrigin == origin && cachedSelected == selected && cachedResult != null) {
+        List<AbstractCard> picked = grid == null || grid.selectedCards == null
+                ? null : grid.selectedCards;
+        Random base = baseRng();
+        long counter = base == null ? -1 : base.counter;
+        if (cachedOrigin == origin && samePicked(cachedPicked, picked)
+                && cachedCounter == counter) {
+            // 命中即返回（失败结果也缓存：rng 为 null 之类的原因不会在网格打开期间自愈）
             return cachedResult;
         }
         AbstractCard predicted = predict(origin);
-        if (predicted == null) {
-            return null;
-        }
         cachedOrigin = origin;
-        cachedSelected = selected;
+        cachedPicked = picked == null ? null : new ArrayList<AbstractCard>(picked);
+        cachedCounter = counter;
         cachedResult = predicted;
         return predicted;
+    }
+
+    /** 逐元素身份比较（顺序敏感）：网格里选牌的先后顺序决定随机数消耗顺序。 */
+    private static boolean samePicked(List<AbstractCard> a, List<AbstractCard> b) {
+        if (a == b) {
+            return true;
+        }
+        if (a == null || b == null || a.size() != b.size()) {
+            return false;
+        }
+        for (int i = 0; i < a.size(); ++i) {
+            if (a.get(i) != b.get(i)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** 按原版顺序推算：先把已经选好的牌依次变形消耗随机数，再算当前这张。 */

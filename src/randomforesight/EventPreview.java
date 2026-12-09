@@ -166,39 +166,7 @@ public final class EventPreview {
      * 这里用 miscRng 的副本取那个 long，不消耗真随机数。
      */
     private static List<AbstractCard> shiningLightCards() {
-        List<AbstractCard> out = new ArrayList<>();
-        if (AbstractDungeon.player == null || AbstractDungeon.player.masterDeck == null) {
-            return out;
-        }
-        List<AbstractCard> upgradable = new ArrayList<>();
-        for (AbstractCard card : AbstractDungeon.player.masterDeck.group) {
-            if (card != null && card.canUpgrade()) {
-                upgradable.add(card);
-            }
-        }
-        if (upgradable.isEmpty()) {
-            return out;
-        }
-        long seed;
-        try {
-            Random rng = AbstractDungeon.miscRng;
-            if (rng == null) {
-                return out;
-            }
-            seed = rng.copy().randomLong();
-        } catch (Throwable t) {
-            return out;
-        }
-        Collections.shuffle(upgradable, new java.util.Random(seed));
-        int take = Math.min(upgradable.size(), 2);
-        for (int i = 0; i < take; ++i) {
-            AbstractCard card = upgradable.get(i).makeStatEquivalentCopy();
-            if (card.canUpgrade()) {
-                card.upgrade();
-            }
-            out.add(card);
-        }
-        return out;
+        return EventPreviewMore.predictRandomUpgrades(null, 2);
     }
 
     // ---------------------------------------------------------------- 决斗
@@ -243,34 +211,45 @@ public final class EventPreview {
         if (!(chanceObj instanceof Integer) || saved == null) {
             return;
         }
-        int chance = ((Integer) chanceObj).intValue();
+        final int startChance = ((Integer) chanceObj).intValue();
         Object dmgObj = Reflect.get(event, "dmg");
-        int dmg = dmgObj instanceof Integer ? ((Integer) dmgObj).intValue() : 3;
-        int successAt = -1;
-        int totalDamage = 0;
-        try {
-            Random rng = saved.copy();
-            for (int attempt = 1; attempt <= 20; ++attempt) {
-                totalDamage += dmg;
-                if (rng.random(0, 99) >= 99 - chance) {
-                    successAt = attempt;
-                    break;
-                }
-                chance += 10;
-                dmg += 1;
-            }
-        } catch (Throwable t) {
-            return;
-        }
-        if (successAt < 0) {
-            return;
-        }
-        int left = hpLeftInt(totalDamage);
-        ArrayList<PowerTip> tips = new ArrayList<>();
-        if (left >= 0) {
-            tips.add(new PowerTip(ScrapOoze.NAME, Lang.oozeBody(left, successAt)));
-        }
-        tips.addAll(relicTips(NeowPredictor.screenlessRelic()));
+        final int startDmg = dmgObj instanceof Integer ? ((Integer) dmgObj).intValue() : 3;
+        AbstractPlayer player = AbstractDungeon.player;
+        String hp = player == null ? "?" : String.valueOf(player.currentHealth);
+        // 每次失败点击 chance/dmg/hp 必变；遗物池与 relicRng 只在成功点击时变化，
+        // 成功后进入下一屏不再显示预测，所以键里无需包含它们
+        ArrayList<PowerTip> tips = PreviewCache.TIPS.get(event,
+                "scrap|" + startChance + "|" + startDmg + "|" + hp + "|" + AbstractDungeon.floorNum,
+                () -> {
+                    int chance = startChance;
+                    int dmg = startDmg;
+                    int successAt = -1;
+                    int totalDamage = 0;
+                    try {
+                        Random rng = saved.copy();
+                        for (int attempt = 1; attempt <= 20; ++attempt) {
+                            totalDamage += dmg;
+                            if (rng.random(0, 99) >= 99 - chance) {
+                                successAt = attempt;
+                                break;
+                            }
+                            chance += 10;
+                            dmg += 1;
+                        }
+                    } catch (Throwable t) {
+                        return new ArrayList<>();
+                    }
+                    if (successAt < 0) {
+                        return new ArrayList<>();
+                    }
+                    int left = hpLeftInt(totalDamage);
+                    ArrayList<PowerTip> t = new ArrayList<>();
+                    if (left >= 0) {
+                        t.add(new PowerTip(ScrapOoze.NAME, Lang.oozeBody(left, successAt)));
+                    }
+                    t.addAll(relicTips(NeowPredictor.screenlessRelic()));
+                    return t;
+                });
         if (!tips.isEmpty()) {
             showTips(tips);
         }
@@ -296,35 +275,43 @@ public final class EventPreview {
         if (!(chanceObj instanceof Integer) || !(rewardsObj instanceof List) || saved == null) {
             return;
         }
-        boolean ambush;
-        try {
-            ambush = saved.copy().random(0, 99) < ((Integer) chanceObj).intValue();
-        } catch (Throwable t) {
-            return;
-        }
-        String header = DeadAdventurer.NAME;
-        ArrayList<PowerTip> tips = new ArrayList<>();
-        if (ambush) {
-            tips.add(new PowerTip(header, Lang.ambushed()));
-            showTips(tips);
-            return;
-        }
         List<?> rewards = (List<?>) rewardsObj;
         if (rewards.isEmpty()) {
             return;
         }
-        String type = String.valueOf(rewards.get(0));
-        if ("GOLD".equals(type)) {
-            tips.add(new PowerTip(header, Lang.adventurerGold()));
-        } else if ("NOTHING".equals(type)) {
-            tips.add(new PowerTip(header, Lang.adventurerNothing()));
-        } else if ("RELIC".equals(type)) {
-            tips.add(new PowerTip(header, Lang.adventurerRelic()));
-            tips.addAll(relicTips(NeowPredictor.screenlessRelic()));
-        } else {
-            return;
+        final String type = String.valueOf(rewards.get(0));
+        // 被伏击打完精英战回来时 miscRng 已前进、遗物池可能已变（精英奖励），
+        // 所以键必须含 counter；rewards 构造时已洗好，读头部即可
+        ArrayList<PowerTip> tips = PreviewCache.TIPS.get(event,
+                "dead|" + type + "|" + AbstractDungeon.floorNum + "|" + saved.counter,
+                () -> {
+                    boolean ambush;
+                    try {
+                        ambush = saved.copy().random(0, 99) < ((Integer) chanceObj).intValue();
+                    } catch (Throwable t) {
+                        return new ArrayList<>();
+                    }
+                    String header = DeadAdventurer.NAME;
+                    ArrayList<PowerTip> t = new ArrayList<>();
+                    if (ambush) {
+                        t.add(new PowerTip(header, Lang.ambushed()));
+                        return t;
+                    }
+                    if ("GOLD".equals(type)) {
+                        t.add(new PowerTip(header, Lang.adventurerGold()));
+                    } else if ("NOTHING".equals(type)) {
+                        t.add(new PowerTip(header, Lang.adventurerNothing()));
+                    } else if ("RELIC".equals(type)) {
+                        t.add(new PowerTip(header, Lang.adventurerRelic()));
+                        t.addAll(relicTips(NeowPredictor.screenlessRelic()));
+                    } else {
+                        return new ArrayList<>();
+                    }
+                    return t;
+                });
+        if (!tips.isEmpty()) {
+            showTips(tips);
         }
-        showTips(tips);
     }
 
     // ---------------------------------------------------------- 命运之轮
@@ -334,50 +321,57 @@ public final class EventPreview {
 
     /** 复刻 CursedTome.randomBook()：没拥有过的三本书里用 miscRng 抽一本。 */
     private static void cursedTome(AbstractEvent event, List<LargeDialogOptionButton> options) {
-        if ("END".equals(String.valueOf(Reflect.get(event, "screen")))) {
+        final String screen = String.valueOf(Reflect.get(event, "screen"));
+        if ("END".equals(screen)) {
             return;
         }
         if (!isHovered(options.get(0))) {
             return;
         }
-        AbstractPlayer player = AbstractDungeon.player;
-        Random rng = AbstractDungeon.miscRng;
-        if (player == null || rng == null) {
-            return;
-        }
-        List<AbstractRelic> books = new ArrayList<>();
-        if (!player.hasRelic("Necronomicon")) {
-            books.add(RelicLibrary.getRelic("Necronomicon"));
-        }
-        if (!player.hasRelic("Enchiridion")) {
-            books.add(RelicLibrary.getRelic("Enchiridion"));
-        }
-        if (!player.hasRelic("Nilry's Codex")) {
-            books.add(RelicLibrary.getRelic("Nilry's Codex"));
-        }
-        if (books.isEmpty()) {
-            books.add(RelicLibrary.getRelic("Circlet"));
-        }
-        AbstractRelic book;
-        try {
-            book = books.get(Math.min(books.size() - 1, rng.copy().random(books.size() - 1)));
-        } catch (Throwable t) {
-            return;
-        }
-        ArrayList<PowerTip> tips = new ArrayList<>();
-        int left = hpLeftInt(remainingDamage(event));
-        if (left >= 0) {
-            tips.add(new PowerTip(CursedTome.NAME, Lang.tomeBody(left, remainingReads(event))));
-        }
-        tips.addAll(relicTips(book));
+        final AbstractPlayer player = AbstractDungeon.player;
+        // 阅读页面不消耗 miscRng（书在 LAST_PAGE 点击时才抽），翻页掉血 → hp 变化 → 键必变
+        ArrayList<PowerTip> tips = PreviewCache.TIPS.get(event,
+                "tome|" + screen + "|" + AbstractDungeon.floorNum
+                        + "|" + (player == null ? "?" : player.currentHealth),
+                () -> {
+                    Random rng = AbstractDungeon.miscRng;
+                    if (player == null || rng == null) {
+                        return new ArrayList<>();
+                    }
+                    List<AbstractRelic> books = new ArrayList<>();
+                    if (!player.hasRelic("Necronomicon")) {
+                        books.add(RelicLibrary.getRelic("Necronomicon"));
+                    }
+                    if (!player.hasRelic("Enchiridion")) {
+                        books.add(RelicLibrary.getRelic("Enchiridion"));
+                    }
+                    if (!player.hasRelic("Nilry's Codex")) {
+                        books.add(RelicLibrary.getRelic("Nilry's Codex"));
+                    }
+                    if (books.isEmpty()) {
+                        books.add(RelicLibrary.getRelic("Circlet"));
+                    }
+                    AbstractRelic book;
+                    try {
+                        book = books.get(Math.min(books.size() - 1, rng.copy().random(books.size() - 1)));
+                    } catch (Throwable t) {
+                        return new ArrayList<>();
+                    }
+                    ArrayList<PowerTip> t = new ArrayList<>();
+                    int left = hpLeftInt(remainingDamage(event, screen));
+                    if (left >= 0) {
+                        t.add(new PowerTip(CursedTome.NAME, Lang.tomeBody(left, remainingReads(screen))));
+                    }
+                    t.addAll(relicTips(book));
+                    return t;
+                });
         if (!tips.isEmpty()) {
             showTips(tips);
         }
     }
 
     /** 从当前页一路读到最后一页还要掉多少血（原版各页 1/2/3，最后一页 10，飞升 15 级起 15）。 */
-    private static int remainingDamage(AbstractEvent event) {
-        String screen = String.valueOf(Reflect.get(event, "screen"));
+    private static int remainingDamage(AbstractEvent event, String screen) {
         Object finalObj = Reflect.get(event, "finalDmg");
         int last = finalObj instanceof Integer ? ((Integer) finalObj).intValue() : 10;
         if ("LAST_PAGE".equals(screen)) {
@@ -393,8 +387,7 @@ public final class EventPreview {
     }
 
     /** 还要读几次才拿到书（每次读都掉血）：INTRO/PAGE_1 → 4，PAGE_2 → 3，PAGE_3 → 2，LAST_PAGE → 1。 */
-    private static int remainingReads(AbstractEvent event) {
-        String screen = String.valueOf(Reflect.get(event, "screen"));
+    private static int remainingReads(String screen) {
         if ("LAST_PAGE".equals(screen)) {
             return 1;
         }
@@ -417,7 +410,8 @@ public final class EventPreview {
         if (!"MAIN".equals(String.valueOf(Reflect.get(event, "screen")))) {
             return;
         }
-        if (hoveredIndex(options, 2) != 1) {
+        // MAIN 屏 0 号是交易（换脸），1 号是离开
+        if (hoveredIndex(options, 2) != 0) {
             return;
         }
         AbstractPlayer player = AbstractDungeon.player;
@@ -465,17 +459,25 @@ public final class EventPreview {
         if (!"INTRO".equals(String.valueOf(Reflect.get(event, "screen")))) {
             return;
         }
-        int index = hoveredIndex(options, 3);
+        final int index = hoveredIndex(options, 3);
         if (index < 0) {
             return;
         }
-        List<AbstractPotion> potions = NeowPredictor.randomPotions(index + 1);
-        ArrayList<PowerTip> tips = new ArrayList<>();
-        for (AbstractPotion potion : potions) {
-            if (potion != null) {
-                tips.add(new PowerTip(potion.name, potion.description));
-            }
-        }
+        AbstractPlayer player = AbstractDungeon.player;
+        // potionRng 只在点击购买时前进（买完进 RESULT 屏不再显示预测），键里不用含它
+        ArrayList<PowerTip> tips = PreviewCache.TIPS.get(event,
+                "blue|" + index + "|" + AbstractDungeon.floorNum
+                        + "|" + (player == null ? "?" : player.currentHealth)
+                        + "|" + (player == null ? "?" : player.gold),
+                () -> {
+                    ArrayList<PowerTip> t = new ArrayList<>();
+                    for (AbstractPotion potion : NeowPredictor.randomPotions(index + 1)) {
+                        if (potion != null) {
+                            t.add(new PowerTip(potion.name, potion.description));
+                        }
+                    }
+                    return t;
+                });
         if (!tips.isEmpty()) {
             showTips(tips);
         }
@@ -492,7 +494,13 @@ public final class EventPreview {
         if (hoveredIndex(options, 2) < 0) {
             return;
         }
-        ArrayList<PowerTip> tips = relicTips(NeowPredictor.screenlessRelic());
+        AbstractPlayer player = AbstractDungeon.player;
+        // 点击任一选项事件即结束（钱不够时只换页、不抽遗物、池不变），键里不用含遗物池
+        ArrayList<PowerTip> tips = PreviewCache.TIPS.get(event,
+                "addict|" + AbstractDungeon.floorNum
+                        + "|" + (player == null ? "?" : player.currentHealth)
+                        + "|" + (player == null ? "?" : player.gold),
+                () -> relicTips(NeowPredictor.screenlessRelic()));
         if (!tips.isEmpty()) {
             showTips(tips);
         }
@@ -500,11 +508,13 @@ public final class EventPreview {
 
     // ---------------------------------------------------------------- 绘制
 
-    private static boolean isHovered(LargeDialogOptionButton button) {
+    /** 悬停判定（包内共享：{@link EventPreviewMore} 也用它）。 */
+    static boolean isHovered(LargeDialogOptionButton button) {
         return button != null && button.hb != null && !button.isDisabled && button.hb.hovered;
     }
 
-    private static int hoveredIndex(List<LargeDialogOptionButton> options, int count) {
+    /** 前 count 个选项里第一个被悬停的下标；没有返回 -1。 */
+    static int hoveredIndex(List<LargeDialogOptionButton> options, int count) {
         for (int i = 0; i < count && i < options.size(); ++i) {
             if (isHovered(options.get(i))) {
                 return i;
@@ -514,7 +524,7 @@ public final class EventPreview {
     }
 
     /** 遗物的原版详情提示：图标 + 名字 + 效果。 */
-    private static ArrayList<PowerTip> relicTips(AbstractRelic relic) {
+    static ArrayList<PowerTip> relicTips(AbstractRelic relic) {
         ArrayList<PowerTip> tips = new ArrayList<>();
         if (relic == null) {
             return tips;
@@ -539,8 +549,8 @@ public final class EventPreview {
     }
 
     /** 用原版提示框显示（和原版遗物/药水详情同一套渲染）。 */
-    private static void showTips(ArrayList<PowerTip> tips) {
-        if (tips.isEmpty()) {
+    static void showTips(ArrayList<PowerTip> tips) {
+        if (tips == null || tips.isEmpty()) {
             return;
         }
         float y = (float) InputHelper.mY + TipHelper.calculateToAvoidOffscreen(tips, InputHelper.mY);
@@ -548,7 +558,7 @@ public final class EventPreview {
     }
 
     /** 掉血之后还剩多少血，用在奖励文本 / 遗物详情前面提示。 */
-    private static String hpAfter(int damage) {
+    static String hpAfter(int damage) {
         AbstractPlayer player = AbstractDungeon.player;
         if (player == null) {
             return null;

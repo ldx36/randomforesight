@@ -105,9 +105,11 @@ public class SettingsList implements IUIElement {
         }
     }
 
+    /** 行中心进入可见区域即算可见；半行还露着时不提前整行消失。 */
     private boolean visible(Entry entry) {
         float y = entry.baseY + this.scroll;
-        return y <= this.top + 1.0f && y >= this.bottom - 1.0f;
+        float half = entry.item.pitch() * 0.5f;
+        return y - half <= this.top + 1.0f && y + half >= this.bottom - 1.0f;
     }
 
     @Override
@@ -134,19 +136,19 @@ public class SettingsList implements IUIElement {
     }
 
     private void handleScroll() {
+        // 正在拉滑条之类时先拦住，别让滚轮/拖动带着整页动
+        for (Entry entry : this.entries) {
+            if (visible(entry) && entry.item.blocksScroll()) {
+                this.pressed = false;
+                dragging = false;
+                return;
+            }
+        }
         // 滚轮往下 = 看后面的选项（列表跟着往上走），和触摸屏手势一致
         if (InputHelper.scrolledDown) {
             scrollBy(60.0f * Settings.scale);
         } else if (InputHelper.scrolledUp) {
             scrollBy(-60.0f * Settings.scale);
-        }
-        for (Entry entry : this.entries) {
-            if (visible(entry) && entry.item.blocksScroll()) {
-                // 正在拉滑条之类，别让整页跟着动
-                this.pressed = false;
-                dragging = false;
-                return;
-            }
         }
         boolean inside = InputHelper.mX >= this.left && InputHelper.mX <= this.right
                 && InputHelper.mY <= this.top && InputHelper.mY >= this.bottom;
@@ -170,7 +172,8 @@ public class SettingsList implements IUIElement {
     }
 
     private void scrollBy(float delta) {
-        this.scroll = Math.max(0.0f, Math.min(this.maxScroll, this.scroll + delta));
+        this.scroll += delta;
+        // apply() 里会做同样的钳制并立即生效
         apply();
     }
 

@@ -69,75 +69,6 @@ public final class Lang {
     }
 
     /** 已拥有时改成另一件：{@code 已有 A，改为 B}。 */
-        public static String relicInstead(String owned, String instead) {
-        return zh() ? "已有" + owned + "，改为" + instead : "Already have " + owned + ", instead " + instead;
-    }
-
-    public static String curseYes() {
-        return zh() ? "会被诅咒" : "Cursed";
-    }
-
-    public static String curseNo() {
-        return zh() ? "不会被诅咒" : "Not cursed";
-    }
-
-    public static String hpLeft(int hp) {
-        return zh() ? "剩 " + hp + " 血" : hp + " HP left";
-    }
-
-    public static String win() {
-        return zh() ? "赢" : "Win";
-    }
-
-    public static String lose() {
-        return zh() ? "输" : "Lose";
-    }
-
-    public static String ambushed() {
-        return zh() ? "伏击" : "Ambush";
-    }
-
-    public static String adventurerGold() {
-        return zh() ? "30 金币" : "30 gold";
-    }
-
-    public static String adventurerNothing() {
-        return zh() ? "空手" : "Nothing";
-    }
-
-    public static String adventurerRelic() {
-        return zh() ? "遗物" : "Relic";
-    }
-
-    public static String oozeBody(int hp, int attempt) {
-        return zh() ? "剩 " + hp + " 血，需再伸手 " + attempt + " 次"
-                : hp + " HP left, reach in " + attempt + " more";
-    }
-
-    public static String tomeBody(int hp, int reads) {
-        return zh() ? "剩 " + hp + " 血，需再读 " + reads + " 次"
-                : hp + " HP left, " + reads + " more reads";
-    }
-
-    public static String upgradeLine(String cardName) {
-        return zh() ? cardName + " 被升级" : cardName + " will be upgraded";
-    }
-
-    public static String noUpgradable() {
-        return zh() ? "没有可升级的牌" : "No upgradable card";
-    }
-
-    public static String skullRemaining(int runs) {
-        return zh() ? "还能拿 " + runs + " 次" : runs + " more";
-    }
-
-    public static String modName() {
-        return zh() ? "随机数局外预测与涅奥祝福的预测重选" : "Random Foresight";
-    }
-
-    public static String modDesc() {
-        return zh()
-                ? "悬停显示随机结果（涅奥祝福、变牌、随机遗物、篝火、事件），并支持涅奥祝福撤回重选。"
     public static String relicInstead(String owned, String instead) {
         return zh() ? "已有" + owned + "，改为" + instead : "Already have " + owned + ", instead " + instead;
     }
@@ -206,7 +137,7 @@ public final class Lang {
 
     public static String modDesc() {
         return zh()
-                ? "悬停显示随机结果（涅奥祝福、变牌、随机遗物、篝火、事件），并支持涅奥祝福撤回重选。"               
+                ? "悬停显示随机结果（涅奥祝福、变牌、随机遗物、篝火、事件），并支持涅奥祝福撤回重选。"
                 : "Hover to see random outcomes (Neow, transforms, relics, campfire, events); Neow blessings can be undone and re-picked.";
     }
 }

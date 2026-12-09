@@ -3,6 +3,7 @@ package randomforesight;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.megacrit.cardcrawl.cards.AbstractCard;
+import com.megacrit.cardcrawl.cards.CardGroup;
 import com.megacrit.cardcrawl.characters.AbstractPlayer;
 import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
@@ -19,8 +20,6 @@ import com.megacrit.cardcrawl.events.shrines.Designer;
 import com.megacrit.cardcrawl.events.shrines.WeMeetAgain;
 import com.megacrit.cardcrawl.helpers.ImageMaster;
 import com.megacrit.cardcrawl.helpers.PowerTip;
-import com.megacrit.cardcrawl.helpers.TipHelper;
-import com.megacrit.cardcrawl.helpers.input.InputHelper;
 import com.megacrit.cardcrawl.potions.AbstractPotion;
 import com.megacrit.cardcrawl.random.Random;
 import com.megacrit.cardcrawl.relics.AbstractRelic;
@@ -31,6 +30,12 @@ import com.megacrit.cardcrawl.ui.buttons.LargeDialogOptionButton;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import static randomforesight.EventPreview.hoveredIndex;
+import static randomforesight.EventPreview.hpAfter;
+import static randomforesight.EventPreview.isHovered;
+import static randomforesight.EventPreview.relicTips;
+import static randomforesight.EventPreview.showTips;
 
 /**
  * 第二批事件随机预测：大鱼、篝火精灵、尖端设计师、全知头骨、心灵绽放、神秘圆球、感知石、
@@ -127,44 +132,14 @@ public final class EventPreviewMore {
         if (hovered != 0 || !Boolean.FALSE.equals(Reflect.get(event, "adjustmentUpgradesOne"))) {
             return;
         }
-        List<List<AbstractCard>> rows = PreviewCache.CARDS.get(event, "designer|" + stateKey(),
-                () -> rows(designerUpgrades()));
-        drawCardRows(sb, rows);
+        List<AbstractCard> cards = PreviewCache.CARDS.get(event, "designer|" + stateKey(),
+                EventPreviewMore::designerUpgrades);
+        drawCardRows(sb, cards);
     }
 
     /** 复刻 Designer.upgradeTwoRandomCards()：只会升级，不消耗别的随机数。 */
     private static List<AbstractCard> designerUpgrades() {
-        List<AbstractCard> out = new ArrayList<>();
-        AbstractPlayer player = AbstractDungeon.player;
-        Random rng = AbstractDungeon.miscRng;
-        if (player == null || player.masterDeck == null || rng == null) {
-            return out;
-        }
-        List<AbstractCard> upgradable = new ArrayList<>();
-        for (AbstractCard card : player.masterDeck.group) {
-            if (card != null && card.canUpgrade()) {
-                upgradable.add(card);
-            }
-        }
-        if (upgradable.isEmpty()) {
-            return out;
-        }
-        long seed;
-        try {
-            seed = rng.copy().randomLong();
-        } catch (Throwable t) {
-            return out;
-        }
-        Collections.shuffle(upgradable, new java.util.Random(seed));
-        int take = Math.min(upgradable.size(), 2);
-        for (int i = 0; i < take; ++i) {
-            AbstractCard copy = upgradable.get(i).makeStatEquivalentCopy();
-            if (copy.canUpgrade()) {
-                copy.upgrade();
-            }
-            out.add(copy);
-        }
-        return out;
+        return predictRandomUpgrades(null, 2);
     }
 
     // --------------------------------------------------------- 全知头骨
@@ -213,10 +188,10 @@ public final class EventPreviewMore {
         } else if (hovered == 2) {
             int runs = affordableRuns(intField(event, "cardCost", 6), hp, reserve);
             int count = Math.min(MAX_PREDICT, Math.max(1, runs));
-            List<List<AbstractCard>> rows = PreviewCache.CARDS.get(event,
+            List<AbstractCard> cards = PreviewCache.CARDS.get(event,
                     "skullcard|" + count + "|" + runs + "|" + stateKey(),
-                    () -> rowsSplit(runs > 0 ? colorlessUncommons(count) : new ArrayList<>(), 5));
-            drawCardRows(sb, rows);
+                    () -> runs > 0 ? colorlessUncommons(count) : new ArrayList<>());
+            drawCardRows(sb, cards);
             ArrayList<PowerTip> tips = new ArrayList<>();
             tips.add(new PowerTip(KnowingSkull.NAME, Lang.skullRemaining(runs)));
             showTips(tips);
@@ -248,17 +223,33 @@ public final class EventPreviewMore {
         return value instanceof Integer ? ((Integer) value).intValue() : fallback;
     }
 
-    /** 原版 {@code returnColorlessCard(UNCOMMON)}：把两个卡牌随机数换成副本再照原样连着调。 */
+    /**
+     * 原版 {@code returnColorlessCard(UNCOMMON)} 内部会
+     * {@code Collections.shuffle(colorlessCardPool.group, new Random(shuffleRng.randomLong()))}：
+     * 所以随机数（含 shuffleRng）与无色卡池都必须换成副本，算完还原——
+     * 否则每预测一次就真消耗一次 shuffleRng、并把真正的无色卡池原地洗乱，
+     * 既污染游戏随机流，预测值也和实际不一致。
+     */
     private static List<AbstractCard> colorlessUncommons(int count) {
         List<AbstractCard> out = new ArrayList<>();
         Random cardRng = AbstractDungeon.cardRng;
         Random cardRandomRng = AbstractDungeon.cardRandomRng;
+        Random shuffleRng = AbstractDungeon.shuffleRng;
+        CardGroup pool = AbstractDungeon.colorlessCardPool;
         try {
             if (cardRng != null) {
                 AbstractDungeon.cardRng = cardRng.copy();
             }
             if (cardRandomRng != null) {
                 AbstractDungeon.cardRandomRng = cardRandomRng.copy();
+            }
+            if (shuffleRng != null) {
+                AbstractDungeon.shuffleRng = shuffleRng.copy();
+            }
+            if (pool != null && pool.group != null) {
+                CardGroup copy = new CardGroup(CardGroup.CardGroupType.CARD_POOL);
+                copy.group = new ArrayList<>(pool.group);
+                AbstractDungeon.colorlessCardPool = copy;
             }
             for (int i = 0; i < count; ++i) {
                 AbstractCard card = AbstractDungeon.returnColorlessCard(AbstractCard.CardRarity.UNCOMMON);
@@ -271,6 +262,8 @@ public final class EventPreviewMore {
         } finally {
             AbstractDungeon.cardRng = cardRng;
             AbstractDungeon.cardRandomRng = cardRandomRng;
+            AbstractDungeon.shuffleRng = shuffleRng;
+            AbstractDungeon.colorlessCardPool = pool;
         }
         return out;
     }
@@ -368,9 +361,9 @@ public final class EventPreviewMore {
         if (!isHovered(options.get(0))) {
             return;
         }
-        List<List<AbstractCard>> rows = PreviewCache.CARDS.get(event, "library|" + stateKey(),
-                () -> rowsFit(libraryCards(), 1));
-        drawCardRows(sb, rows);
+        List<AbstractCard> cards = PreviewCache.CARDS.get(event, "library|" + stateKey(),
+                EventPreviewMore::libraryCards);
+        drawCardRows(sb, cards);
     }
 
     private static List<AbstractCard> libraryCards() {
@@ -577,38 +570,11 @@ public final class EventPreviewMore {
         if (predicted.isEmpty() || predicted.get(0) == null) {
             return;
         }
-        drawBeside(sb, card, predicted.get(0));
+        TransformPredictor.drawBesideCard(sb, card, predicted.get(0));
     }
 
     private static List<AbstractCard> designerFullServiceUpgrade(AbstractCard removed) {
-        List<AbstractCard> out = new ArrayList<>();
-        AbstractPlayer player = AbstractDungeon.player;
-        Random rng = AbstractDungeon.miscRng;
-        if (player == null || player.masterDeck == null || rng == null || removed == null) {
-            return out;
-        }
-        List<AbstractCard> upgradable = new ArrayList<>();
-        for (AbstractCard card : player.masterDeck.group) {
-            if (card != null && card != removed && card.canUpgrade()) {
-                upgradable.add(card);
-            }
-        }
-        if (upgradable.isEmpty()) {
-            return out;
-        }
-        long seed;
-        try {
-            seed = rng.copy().randomLong();
-        } catch (Throwable t) {
-            return out;
-        }
-        Collections.shuffle(upgradable, new java.util.Random(seed));
-        AbstractCard copy = upgradable.get(0).makeStatEquivalentCopy();
-        if (copy.canUpgrade()) {
-            copy.upgrade();
-        }
-        out.add(copy);
-        return out;
+        return predictRandomUpgrades(removed, 1);
     }
 
     // ---------------------------------------------------------------- 工具
@@ -625,127 +591,46 @@ public final class EventPreviewMore {
         return player == null ? "?" : String.valueOf(player.currentHealth);
     }
 
-    private static boolean isHovered(LargeDialogOptionButton button) {
-        return button != null && button.hb != null && !button.isDisabled && button.hb.hovered;
-    }
-
-    private static int hoveredIndex(List<LargeDialogOptionButton> options, int count) {
-        for (int i = 0; i < count && i < options.size(); ++i) {
-            if (isHovered(options.get(i))) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private static String hpAfter(int damage) {
+    /**
+     * 复刻原版「随机升级 N 张」：可升级牌按牌组顺序收集（可选排除一张即将被移除的牌），
+     * 用 {@code new Random(miscRng.copy().randomLong())} 洗一遍，取前 {@code take} 张并升级。
+     * 微光、尖端设计师（两种）共用。
+     */
+    static List<AbstractCard> predictRandomUpgrades(AbstractCard excluded, int take) {
+        List<AbstractCard> out = new ArrayList<>();
         AbstractPlayer player = AbstractDungeon.player;
-        if (player == null) {
-            return null;
+        Random rng = AbstractDungeon.miscRng;
+        if (player == null || player.masterDeck == null || rng == null) {
+            return out;
         }
-        int left = player.currentHealth - Math.max(0, damage);
-        if (left < 0) {
-            left = 0;
-        }
-        return Lang.hpLeft(left);
-    }
-
-    private static ArrayList<PowerTip> relicTips(AbstractRelic relic) {
-        ArrayList<PowerTip> tips = new ArrayList<>();
-        if (relic == null) {
-            return tips;
-        }
-        String desc = relic.description;
-        if (desc == null || desc.trim().isEmpty()) {
-            if (relic.tips != null) {
-                for (PowerTip tip : relic.tips) {
-                    if (tip != null) {
-                        tips.add(tip);
-                    }
-                }
-            }
-            return tips;
-        }
-        if (relic.img != null) {
-            tips.add(new PowerTip(relic.name, desc, relic.img));
-        } else {
-            tips.add(new PowerTip(relic.name, desc));
-        }
-        return tips;
-    }
-
-    private static void showTips(ArrayList<PowerTip> tips) {
-        if (tips == null || tips.isEmpty()) {
-            return;
-        }
-        float y = (float) InputHelper.mY + TipHelper.calculateToAvoidOffscreen(tips, InputHelper.mY);
-        TipHelper.queuePowerTips(470.0f * Settings.scale, y, tips);
-    }
-
-    private static List<List<AbstractCard>> rows(List<AbstractCard> cards) {
-        List<List<AbstractCard>> rows = new ArrayList<>();
-        if (cards != null && !cards.isEmpty()) {
-            rows.add(cards);
-        }
-        return rows;
-    }
-
-    /**
-     * 按「图片大小」设置能放下几张来分行：卡面保持设置里的尺寸，只折成多行，
-     * 不再为了塞进一行而整体缩小（大图书馆一次 20 张）。
-     */
-    private static List<List<AbstractCard>> rowsFit(List<AbstractCard> cards) {
-        return rowsFit(cards, 0);
-    }
-
-    /**
-     * 同上，但每行多塞 {@code extraPerRow} 张。
-     *
-     * <p>大图书馆要「每行再多一张」：多出来的那张靠 {@code drawCardRows} 压缩行内间距
-     * （必要时轻微重叠）来放下，卡面尺寸不变。</p>
-     */
-    private static List<List<AbstractCard>> rowsFit(List<AbstractCard> cards, int extraPerRow) {
-        if (cards == null || cards.isEmpty()) {
-            return new ArrayList<>();
-        }
-        float imageScale = Config.imageScale();
-        float gap = 8.0f * Settings.scale;
-        float maxW = Layout.bodyWidth();
-        float cardW = AbstractCard.IMG_WIDTH * imageScale;
-        int perRow = Math.max(1, (int) Math.floor((maxW + gap) / (cardW + gap)))
-                + Math.max(0, extraPerRow);
-        return rowsSplit(cards, perRow);
-    }
-
-    /** 每行最多 perRow 张，拆成多行（全知头骨一次预测 10 张时就是两行）。 */
-    private static List<List<AbstractCard>> rowsSplit(List<AbstractCard> cards, int perRow) {
-        List<List<AbstractCard>> rows = new ArrayList<>();
-        if (cards == null || cards.isEmpty()) {
-            return rows;
-        }
-        int per = Math.max(1, perRow);
-        List<AbstractCard> current = new ArrayList<>();
-        for (AbstractCard card : cards) {
-            current.add(card);
-            if (current.size() >= per) {
-                rows.add(current);
-                current = new ArrayList<>();
+        List<AbstractCard> upgradable = new ArrayList<>();
+        for (AbstractCard card : player.masterDeck.group) {
+            if (card != null && card != excluded && card.canUpgrade()) {
+                upgradable.add(card);
             }
         }
-        if (!current.isEmpty()) {
-            rows.add(current);
+        if (upgradable.isEmpty()) {
+            return out;
         }
-        return rows;
+        long seed;
+        try {
+            seed = rng.copy().randomLong();
+        } catch (Throwable t) {
+            return out;
+        }
+        Collections.shuffle(upgradable, new java.util.Random(seed));
+        int n = Math.min(upgradable.size(), take);
+        for (int i = 0; i < n; ++i) {
+            AbstractCard copy = upgradable.get(i).makeStatEquivalentCopy();
+            if (copy.canUpgrade()) {
+                copy.upgrade();
+            }
+            out.add(copy);
+        }
+        return out;
     }
 
-    /**
-     * 把结果卡面悬浮在悬停牌旁边。
-     *
-     * <p>摆法统一交给 {@link TransformPredictor#drawBesideCard}，避免两处各写一套算法后叉开。</p>
-     */
-    private static void drawBeside(SpriteBatch sb, AbstractCard origin, AbstractCard predicted) {
-        TransformPredictor.drawBesideCard(sb, origin, predicted);
-    }
+    // isHovered / hoveredIndex / hpAfter / relicTips / showTips 见 EventPreview（包内共享）
 
     /**
      * 把多组卡面按「每行放几组」摆开：组内紧凑、组与组之间留大一点的缝。
@@ -856,8 +741,8 @@ public final class EventPreviewMore {
     /** 半卡面的虚化色：压一层半透明暗色，弱化这张「预告牌」不抢主体。 */
     private static final Color PEEK_DIM = new Color(0.05f, 0.05f, 0.07f, 0.42f);
 
-    private static void drawCardRows(SpriteBatch sb, List<List<AbstractCard>> rows) {
-        drawCardRows(sb, rows, 1.0f);
+    private static void drawCardRows(SpriteBatch sb, List<AbstractCard> cards) {
+        drawCardRows(sb, cards, 1.0f);
     }
 
     /**
@@ -876,20 +761,25 @@ public final class EventPreviewMore {
      *
      * @param maxScale 额外压小的上限（个别事件想画小一点时用，仍不会超过「图片大小」）
      */
-    private static void drawCardRows(SpriteBatch sb, List<List<AbstractCard>> rows, float maxScale) {
-        if (sb == null || rows == null || rows.isEmpty()) {
+    private static void drawCardRows(SpriteBatch sb, List<AbstractCard> cards, float maxScale) {
+        if (sb == null || cards == null || cards.isEmpty()) {
             return;
         }
-        List<AbstractCard> cards = new ArrayList<>();
-        for (List<AbstractCard> row : rows) {
-            if (row == null) {
-                continue;
-            }
-            for (AbstractCard card : row) {
-                if (card != null) {
-                    cards.add(card);
+        // 惰性过滤 null：三个调用来源实际都不会产出 null，只有真出现时才建一张新表
+        List<AbstractCard> nonNull = null;
+        for (AbstractCard card : cards) {
+            if (card == null) {
+                nonNull = new ArrayList<>();
+                for (AbstractCard c : cards) {
+                    if (c != null) {
+                        nonNull.add(c);
+                    }
                 }
+                break;
             }
+        }
+        if (nonNull != null) {
+            cards = nonNull;
         }
         if (cards.isEmpty()) {
             return;
@@ -993,7 +883,8 @@ public final class EventPreviewMore {
             float w, float h, float slack, float scale) {
         // 剩余空间越少，压得越多；夹在 10%～40% 之间
         float overlap = Math.max(MIN_PEEK_OVERLAP, Math.min(MAX_PEEK_OVERLAP, 1.0f - slack / w));
-        float cx = lastCardRight + (0.5f - overlap) * w;
+        // 末行只剩一张时右侧 slack 可能很小：半卡面右缘也不许越出安全区
+        float cx = Math.min(lastCardRight + (0.5f - overlap) * w, Layout.cardRight() - w * 0.5f);
         float cy = Math.min(centerY + PEEK_RISE * h, Layout.cardTopLimit() - h * 0.5f);
         paintCard(sb, card, cx, cy, scale);
         sb.setColor(PEEK_DIM);

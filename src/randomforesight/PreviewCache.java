@@ -18,19 +18,23 @@ public final class PreviewCache {
     private Object owner;
     private String key;
     private Object value;
+    /** supplier 返回 null（预测失败/无内容）也算一次合法缓存，避免悬停期间每帧重算。 */
+    private boolean cached;
 
     private PreviewCache() {
     }
 
     @SuppressWarnings("unchecked")
     public <T> T get(Object who, String newKey, Supplier<T> supplier) {
-        if (who != null && newKey != null && who == this.owner && newKey.equals(this.key) && this.value != null) {
+        if (who != null && newKey != null && who == this.owner
+                && newKey.equals(this.key) && this.cached) {
             return (T) this.value;
         }
         T computed = supplier.get();
         this.owner = who;
         this.key = newKey;
         this.value = computed;
+        this.cached = true;
         return computed;
     }
 
@@ -38,5 +42,6 @@ public final class PreviewCache {
         this.owner = null;
         this.key = null;
         this.value = null;
+        this.cached = false;
     }
 }

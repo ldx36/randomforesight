@@ -27,16 +27,9 @@ public class RewardRelicPreviewPatch {
     public static void Postfix(CombatRewardScreen __instance, Object[] __args) {
         try {
             RewardItem hovered = hovered(__instance);
-            if (hovered == null) {
-                return;
+            if (hovered != null) {
+                RelicPreviewSupport.render(__args, hovered.relic);
             }
-            if (__args.length == 0 || !(__args[0] instanceof SpriteBatch)) {
-                return;
-            }
-            SpriteBatch sb = (SpriteBatch) __args[0];
-            float top = hovered.hb.cY + hovered.hb.height * 0.5f;
-            float bottom = hovered.hb.cY - hovered.hb.height * 0.5f;
-            RelicUpgradePreview.render(sb, hovered.relic, hovered.hb.cX, top, bottom);
         } catch (Throwable ignored) {
         }
     }

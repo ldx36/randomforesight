@@ -97,19 +97,20 @@ public final class Config {
     }
 
     public static void save() {
+        // load() 从未成功构造过配置时直接放弃：宁可本次设置不落盘，
+        // 也不能把内存里的默认值写进玩家已有的配置文件。
+        if (config == null) {
+            return;
+        }
         try {
-            SpireConfig cfg = ensure();
-            if (cfg == null) {
-                return;
-            }
-            cfg.setInt(KEY_VERSION, VERSION);
-            cfg.setInt(KEY_IMAGE, imagePercent);
-            cfg.setBool(KEY_ALWAYS_FOUR, alwaysFourOptions);
-            cfg.setBool(KEY_PREDICT_NEOW, neowOptionPreview);
-            cfg.setInt(KEY_KEYWORD_TIPS, keywordTips);
-            cfg.setBool(KEY_STACK_BELOW, stackBelow);
-            cfg.setBool(KEY_STACK_RIGHT, stackRight);
-            cfg.save();
+            config.setInt(KEY_VERSION, VERSION);
+            config.setInt(KEY_IMAGE, imagePercent);
+            config.setBool(KEY_ALWAYS_FOUR, alwaysFourOptions);
+            config.setBool(KEY_PREDICT_NEOW, neowOptionPreview);
+            config.setInt(KEY_KEYWORD_TIPS, keywordTips);
+            config.setBool(KEY_STACK_BELOW, stackBelow);
+            config.setBool(KEY_STACK_RIGHT, stackRight);
+            config.save();
         } catch (Throwable ignored) {
         }
     }
@@ -190,20 +191,9 @@ public final class Config {
         return imagePercent / 100.0f;
     }
 
-    private static SpireConfig ensure() {
-        if (config == null) {
-            try {
-                config = new SpireConfig(MOD_ID, FILE);
-            } catch (Throwable t) {
-                return null;
-            }
-        }
-        return config;
-    }
-
     private static boolean readBool(String key, boolean fallback) {
         try {
-            return ensure() == null ? fallback : config.getBool(key);
+            return config.getBool(key);
         } catch (Throwable t) {
             return fallback;
         }
@@ -211,7 +201,7 @@ public final class Config {
 
     private static int readInt(String key, int fallback) {
         try {
-            return ensure() == null ? fallback : config.getInt(key);
+            return config.getInt(key);
         } catch (Throwable t) {
             return fallback;
         }

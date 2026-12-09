@@ -42,6 +42,8 @@ public class Snapshot {
     private Random cardRng;
     private Random relicRng;
     private Random potionRng;
+    private Random miscRng;
+    private Random cardRandomRng;
 
     private ArrayList<String> commonPool;
     private ArrayList<String> uncommonPool;
@@ -76,6 +78,9 @@ public class Snapshot {
         cardRng = copyOf(AbstractDungeon.cardRng);
         relicRng = copyOf(AbstractDungeon.relicRng);
         potionRng = copyOf(AbstractDungeon.potionRng);
+        // 确认界面的占位动画会消耗 miscRng/cardRandomRng，撤回后一并还原，世界才和「没选过祝福」一致
+        miscRng = copyOf(AbstractDungeon.miscRng);
+        cardRandomRng = copyOf(AbstractDungeon.cardRandomRng);
         commonPool = copyPool(AbstractDungeon.commonRelicPool);
         uncommonPool = copyPool(AbstractDungeon.uncommonRelicPool);
         rarePool = copyPool(AbstractDungeon.rareRelicPool);
@@ -139,6 +144,12 @@ public class Snapshot {
         if (potionRng != null) {
             AbstractDungeon.potionRng = potionRng.copy();
         }
+        if (miscRng != null) {
+            AbstractDungeon.miscRng = miscRng.copy();
+        }
+        if (cardRandomRng != null) {
+            AbstractDungeon.cardRandomRng = cardRandomRng.copy();
+        }
         restorePool(AbstractDungeon.commonRelicPool, commonPool);
         restorePool(AbstractDungeon.uncommonRelicPool, uncommonPool);
         restorePool(AbstractDungeon.rareRelicPool, rarePool);
@@ -180,7 +191,10 @@ public class Snapshot {
             return null;
         }
         String[] parts = data.split(";", -1);
-        if (parts.length < 3 || !"v1".equals(parts[0])) {
+        // 完整快照恒有 8 段（v1;种子;属性;D…;R…;P…;L…;M…），且涅奥时牌组与遗物永不为空：
+        // 截断/半写的文件一律作废，否则 restore() 会清空玩家的牌组与遗物。
+        if (parts.length < 8 || !"v1".equals(parts[0])
+                || parts[3].length() < 2 || parts[4].length() < 2) {
             return null;
         }
         Long seed = null;

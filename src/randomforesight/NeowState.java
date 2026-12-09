@@ -12,7 +12,6 @@ import com.megacrit.cardcrawl.helpers.TipHelper;
 import com.megacrit.cardcrawl.helpers.input.InputHelper;
 import com.megacrit.cardcrawl.neow.NeowEvent;
 import com.megacrit.cardcrawl.neow.NeowReward;
-import com.megacrit.cardcrawl.potions.AbstractPotion;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import com.megacrit.cardcrawl.ui.buttons.LargeDialogOptionButton;
 import com.megacrit.cardcrawl.vfx.AbstractGameEffect;
@@ -67,6 +66,15 @@ public final class NeowState {
         droppedObtains.clear();
     }
 
+    /** 原版 NeowEvent 领过祝福后的 screenNum。 */
+    private static final int SCREEN_APPLIED = 99;
+    /** 预测卡面排布用的几个像素常量。 */
+    private static final float OPTION_PREVIEW_X = 445.0f;
+    private static final float OPTION_PAD = 24.0f;
+    private static final float CARD_GAP = 12.0f;
+    private static final float SCREEN_MARGIN = 16.0f;
+    private static final float POTION_TIP_X = 470.0f;
+
     /** 当前点击是否发生在本局的涅奥事件上。 */
     public static boolean isActive(NeowEvent event) {
         if (event == null || eventRef != event) {
@@ -106,9 +114,10 @@ public final class NeowState {
         for (int i = 0; i < previews.size() && i < buttons.size(); ++i) {
             Preview preview = previews.get(i);
             LargeDialogOptionButton button = buttons.get(i);
-            if (preview.relic != null) {
-                Reflect.set(button, "relicToPreview", preview.relic);
-            }
+            // 遗物提示走原版按钮的 relicToPreview 渲染，不走本模组的开关守卫：
+            // 关掉「开启涅奥选项预测」时必须一并清掉，否则遗物预告照常显示
+            Reflect.set(button, "relicToPreview",
+                    preview.relic != null && Config.neowPreview() ? preview.relic : null);
             // 卡牌由本模组一次性整组绘制，关掉原版的“只弹一张”预览
             Reflect.set(button, "cardToPreview", null);
         }
@@ -132,7 +141,7 @@ public final class NeowState {
             return;
         }
         Object screen = Reflect.get(event, "screenNum");
-        if (!(screen instanceof Integer) || ((Integer) screen).intValue() != 99) {
+        if (!(screen instanceof Integer) || ((Integer) screen).intValue() != SCREEN_APPLIED) {
             return;
         }
         phase = Phase.RESTORE_READY;
@@ -359,15 +368,15 @@ public final class NeowState {
             return;
         }
         float imageScale = Config.imageScale();
-        float right = button.hb.x + 445.0f * Settings.xScale + 24.0f * Settings.scale;
+        float right = button.hb.x + OPTION_PREVIEW_X * Settings.xScale + OPTION_PAD * Settings.scale;
         float centerY = button.hb.y;
-        float gap = 12.0f * Settings.scale;
+        float gap = CARD_GAP * Settings.scale;
         float cardW = AbstractCard.IMG_WIDTH * imageScale;
         float cardH = AbstractCard.IMG_HEIGHT * imageScale;
 
         // 药水用原版的提示框（首行名字、次行效果），和原版事件里的遗物预览是同一个机制
-        if (preview.cards.isEmpty() && !preview.potions.isEmpty()) {
-            queuePotionTips(preview.potions);
+        if (preview.cards.isEmpty() && !preview.potionTips.isEmpty()) {
+            queuePotionTips(preview.potionTips);
         }
 
         // 先算出卡牌占多宽，再把“代价诅咒”一起挤进屏幕
@@ -379,11 +388,11 @@ public final class NeowState {
         float curseWidth = preview.curse != null ? gap + cardW : 0.0f;
         float total = mainWidth + curseWidth;
         float left = right;
-        if (left + total > Settings.WIDTH - 16.0f * Settings.scale) {
-            left = Settings.WIDTH - 16.0f * Settings.scale - total;
+        if (left + total > Settings.WIDTH - SCREEN_MARGIN * Settings.scale) {
+            left = Settings.WIDTH - SCREEN_MARGIN * Settings.scale - total;
         }
-        if (left < 16.0f * Settings.scale) {
-            left = 16.0f * Settings.scale;
+        if (left < SCREEN_MARGIN * Settings.scale) {
+            left = SCREEN_MARGIN * Settings.scale;
         }
         float cy = clampY(centerY, cardH);
         sb.setColor(Color.WHITE);
@@ -419,23 +428,16 @@ public final class NeowState {
      * <p>和原版事件里 LargeDialogOptionButton.renderRelicPreview 显示遗物详情用的是同一个机制
      * （TipHelper.queuePowerTips，由 CardCrawlGame.render 统一画出来）。三瓶就排三个提示框。</p>
      */
-    private static void queuePotionTips(List<AbstractPotion> potions) {
-        ArrayList<PowerTip> tips = new ArrayList<>();
-        for (AbstractPotion potion : potions) {
-            if (potion == null) {
-                continue;
-            }
-            tips.add(new PowerTip(potion.name, potion.description));
-        }
-        if (tips.isEmpty()) {
+    private static void queuePotionTips(ArrayList<PowerTip> tips) {
+        if (tips == null || tips.isEmpty()) {
             return;
         }
         float y = (float) InputHelper.mY + TipHelper.calculateToAvoidOffscreen(tips, InputHelper.mY);
-        TipHelper.queuePowerTips(470.0f * Settings.scale, y, tips);
+        TipHelper.queuePowerTips(POTION_TIP_X * Settings.scale, y, tips);
     }
 
     private static float clampY(float y, float height) {
-        float half = height * 0.5f + 12.0f * Settings.scale;
+        float half = height * 0.5f + CARD_GAP * Settings.scale;
         float max = Settings.HEIGHT - half;
         if (max < half) {
             return Settings.HEIGHT * 0.5f;

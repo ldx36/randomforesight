@@ -32,6 +32,8 @@ public final class OverlayLayout {
 
     private static final float GAP = 12.0f;
     private static final float TIP_PAD = 8.0f;
+    private static final Slot[] SIDES = {Slot.LEFT, Slot.RIGHT};
+    private static final Slot[] VERTICAL = {Slot.ABOVE, Slot.BELOW};
 
     private OverlayLayout() {
     }
@@ -99,36 +101,48 @@ public final class OverlayLayout {
         return fits ? new float[] {safeX, safeY} : null;
     }
 
+    /** 一轮选位的结果：选中的候选位与它的预测卡中心。 */
+    private static final class Pick {
+        final Slot slot;
+        final float[] center;
+
+        Pick(Slot slot, float[] center) {
+            this.slot = slot;
+            this.center = center;
+        }
+    }
+
+    /**
+     * 选位：先按「离视觉重心更近」挑左右两侧，都不行再挑上/下；
+     * 四个位置全被安全区挤开时返回 {@code null}。
+     */
+    private static Pick best(AbstractCard origin, float w, float h) {
+        Pick pick = nearest(origin, SIDES, w, h);
+        return pick != null ? pick : nearest(origin, VERTICAL, w, h);
+    }
+
+    /** 在给定候选位里挑「放得下且离视觉重心更近」的那个；都不行返回 {@code null}。 */
+    private static Pick nearest(AbstractCard origin, Slot[] slots, float w, float h) {
+        Pick bestPick = null;
+        float bestDistance = Float.MAX_VALUE;
+        for (Slot slot : slots) {
+            float[] center = centerFor(origin, slot, w, h);
+            if (center == null) {
+                continue;
+            }
+            float distance = Layout.distanceToCenter(center[0], center[1]);
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestPick = new Pick(slot, center);
+            }
+        }
+        return bestPick;
+    }
+
     /** 选位：先在左右两侧里挑「放得下且离视觉重心更近」的，两侧都不行再挑上/下。 */
     public static Slot slotFor(AbstractCard origin, float w, float h) {
-        Slot best = null;
-        float bestDistance = Float.MAX_VALUE;
-        for (Slot slot : new Slot[] {Slot.LEFT, Slot.RIGHT}) {
-            float[] center = centerFor(origin, slot, w, h);
-            if (center == null) {
-                continue;
-            }
-            float distance = Layout.distanceToCenter(center[0], center[1]);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = slot;
-            }
-        }
-        if (best != null) {
-            return best;
-        }
-        for (Slot slot : new Slot[] {Slot.ABOVE, Slot.BELOW}) {
-            float[] center = centerFor(origin, slot, w, h);
-            if (center == null) {
-                continue;
-            }
-            float distance = Layout.distanceToCenter(center[0], center[1]);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = slot;
-            }
-        }
-        return best != null ? best : Slot.ABOVE;
+        Pick pick = best(origin, w, h);
+        return pick != null ? pick.slot : Slot.ABOVE;
     }
 
     /**
@@ -148,9 +162,8 @@ public final class OverlayLayout {
         if (origin == null) {
             return null;
         }
-        Slot slot = slotFor(origin, w, h);
-        float[] center = centerFor(origin, slot, w, h);
-        return center != null ? center : forcedCenter(origin, w, h);
+        Pick pick = best(origin, w, h);
+        return pick != null ? pick.center : forcedCenter(origin, w, h);
     }
 
     /**
@@ -168,18 +181,17 @@ public final class OverlayLayout {
         if (origin == null || count <= 0) {
             return vanillaY;
         }
-        Slot slot = slotFor(origin, w, h);
-        boolean sameSide = (slot == Slot.RIGHT && tipX > origin.current_x)
-                || (slot == Slot.LEFT && tipX <= origin.current_x);
+        Pick pick = best(origin, w, h);
+        if (pick == null) {
+            return vanillaY;
+        }
+        boolean sameSide = (pick.slot == Slot.RIGHT && tipX > origin.current_x)
+                || (pick.slot == Slot.LEFT && tipX <= origin.current_x);
         // 唯一提示固定上下叠放（[预测卡] / [提示]）；多条提示只在同侧时才让开
         if (count > 1 && !sameSide) {
             return vanillaY;
         }
-        float[] center = centerFor(origin, slot, w, h);
-        if (center == null) {
-            return vanillaY;
-        }
-        return clampTipY(center[1] - h * 0.5f - tipPad());
+        return clampTipY(pick.center[1] - h * 0.5f - tipPad());
     }
 
     /** 提示框锚点夹在安全区内，别贴到屏幕边缘。 */

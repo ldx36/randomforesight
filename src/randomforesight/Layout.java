@@ -74,15 +74,19 @@ public final class Layout {
         return cardTopLimit() - cardBottom();
     }
 
+    /** 单轴钳制：区间无效（max &lt; min）时取中点，否则把 {@code v} 夹进区间。 */
+    private static float clampAxis(float v, float min, float max, float mid) {
+        return max < min ? mid : Math.max(min, Math.min(max, v));
+    }
+
     /**
      * 把宽度为 {@code w} 的中心 X 钳制在安全区内。
      *
      * @param cx 期望的中心 X（像素）
      */
     public static float clampCenterX(float cx, float w) {
-        float min = cardLeft() + w * 0.5f;
-        float max = cardRight() - w * 0.5f;
-        return max < min ? (cardLeft() + cardRight()) * 0.5f : Math.max(min, Math.min(max, cx));
+        return clampAxis(cx, cardLeft() + w * 0.5f, cardRight() - w * 0.5f,
+                (cardLeft() + cardRight()) * 0.5f);
     }
 
     /**
@@ -91,9 +95,8 @@ public final class Layout {
      * @param cy 期望的中心 Y（像素）
      */
     public static float clampCenterY(float cy, float h) {
-        float min = cardBottom() + h * 0.5f;
-        float max = cardTopLimit() - h * 0.5f;
-        return max < min ? (cardBottom() + cardTopLimit()) * 0.5f : Math.max(min, Math.min(max, cy));
+        return clampAxis(cy, cardBottom() + h * 0.5f, cardTopLimit() - h * 0.5f,
+                (cardBottom() + cardTopLimit()) * 0.5f);
     }
 
     /**

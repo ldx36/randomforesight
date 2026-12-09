@@ -60,9 +60,9 @@ public final class RestorePoint {
             if (snapshot == null) {
                 return null;
             }
-            // 种子对不上说明是上一局残留的，忽略
-            if (snapshot.seed != null && Settings.seed != null
-                    && !snapshot.seed.equals(Settings.seed)) {
+            // 种子缺失或对不上都说明不是本局的撤回点（残留/损坏），一律忽略
+            if (snapshot.seed == null || Settings.seed == null
+                    || !snapshot.seed.equals(Settings.seed)) {
                 return null;
             }
             return snapshot;

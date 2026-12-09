@@ -4,7 +4,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.evacipated.cardcrawl.modthespire.lib.SpirePatch2;
 import com.evacipated.cardcrawl.modthespire.lib.SpirePostfixPatch;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
-import com.megacrit.cardcrawl.events.RoomEventDialog;
+import com.megacrit.cardcrawl.events.AbstractEvent;
 import com.megacrit.cardcrawl.neow.NeowRoom;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import com.megacrit.cardcrawl.rooms.EventRoom;
@@ -41,7 +41,12 @@ public class LateOverlayRenderPatch {
             AbstractRoom room = AbstractDungeon.getCurrRoom();
             if (room instanceof EventRoom || room instanceof NeowRoom) {
                 NeowState.renderPreviews(sb);
-                EventPreview.render(sb, RoomEventDialog.optionList);
+                // 12-18-2022 里所有事件（含文本事件）的选项都写在 imageEventText 的实例列表里，
+                // RoomEventDialog.optionList 是遗留静态列表，内容可能属于上一个房间，不能用。
+                AbstractEvent event = room.event;
+                if (event != null && event.imageEventText != null) {
+                    EventPreview.render(sb, event.imageEventText.optionList);
+                }
             }
             if (AbstractDungeon.screen == AbstractDungeon.CurrentScreen.GRID) {
                 TransformPredictor.renderBeside(sb);

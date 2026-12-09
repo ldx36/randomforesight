@@ -1,5 +1,6 @@
 package randomforesight;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.megacrit.cardcrawl.cards.AbstractCard;
@@ -70,27 +71,31 @@ public final class RelicUpgradePreview {
         if (payload.relics.isEmpty() && payload.potions.isEmpty()) {
             return;
         }
-        ArrayList<PowerTip> tips = new ArrayList<>();
-        if (relic.tips != null && !relic.tips.isEmpty()) {
-            tips.addAll(relic.tips);
-        } else {
-            tips.add(new PowerTip(relic.name, relic.description));
-        }
-        for (AbstractRelic detail : payload.relics) {
-            if (detail != null) {
-                tips.add(new PowerTip(detail.name, detail.description));
+        // 提示内容只在 payload 重算时才可能变化：组装一次，之后每帧直接排队
+        if (payload.tips == null) {
+            ArrayList<PowerTip> tips = new ArrayList<>();
+            if (relic.tips != null && !relic.tips.isEmpty()) {
+                tips.addAll(relic.tips);
+            } else {
+                tips.add(new PowerTip(relic.name, relic.description));
             }
-        }
-        for (AbstractPotion potion : payload.potions) {
-            if (potion != null) {
-                tips.add(new PowerTip(potion.name, potion.description));
+            for (AbstractRelic detail : payload.relics) {
+                if (detail != null) {
+                    tips.add(new PowerTip(detail.name, detail.description));
+                }
             }
+            for (AbstractPotion potion : payload.potions) {
+                if (potion != null) {
+                    tips.add(new PowerTip(potion.name, potion.description));
+                }
+            }
+            payload.tips = tips;
         }
-        if (tips.isEmpty()) {
+        if (payload.tips.isEmpty()) {
             return;
         }
         TipHelper.queuePowerTips(InputHelper.mX + 60.0f * Settings.scale,
-                InputHelper.mY + 60.0f * Settings.scale, tips);
+                InputHelper.mY + 60.0f * Settings.scale, payload.tips);
     }
 
     /**
@@ -127,6 +132,12 @@ public final class RelicUpgradePreview {
 
     /** 状态串：任一随机数计数器、牌组或遗物数量变了就重算。 */
     static String stateKey() {
+        // 每帧会被 queueTips 与 render（篝火界面再加一次）重复调用，
+        // 状态串在同一帧内不可能变化，按帧备忘避免重复扫描牌组
+        long frame = Gdx.graphics.getFrameId();
+        if (lastStateKey != null && frame == lastStateKeyFrame) {
+            return lastStateKey;
+        }
         StringBuilder sb = new StringBuilder();
         sb.append(counter(AbstractDungeon.miscRng)).append(',')
                 .append(counter(AbstractDungeon.cardRng)).append(',')
@@ -135,8 +146,13 @@ public final class RelicUpgradePreview {
                 .append(counter(AbstractDungeon.relicRng)).append(',')
                 .append(AbstractDungeon.player == null ? 0 : AbstractDungeon.player.relics.size()).append(',')
                 .append(deckKey());
-        return sb.toString();
+        lastStateKey = sb.toString();
+        lastStateKeyFrame = frame;
+        return lastStateKey;
     }
+
+    private static String lastStateKey;
+    private static long lastStateKeyFrame = -1;
 
     private static int counter(Random rng) {
         try {
@@ -206,15 +222,11 @@ public final class RelicUpgradePreview {
             return;
         }
         long seed;
-        try {
-            Random rng = AbstractDungeon.miscRng;
-            if (rng == null) {
-                return;
-            }
-            seed = rng.copy().randomLong();
-        } catch (Throwable t) {
+        Long rolled = Rng.nextLong(AbstractDungeon.miscRng);
+        if (rolled == null) {
             return;
         }
+        seed = rolled.longValue();
         Collections.shuffle(upgradable, new java.util.Random(seed));
         int take = Math.min(upgradable.size(), amount);
         for (int i = 0; i < take; ++i) {
@@ -310,12 +322,7 @@ public final class RelicUpgradePreview {
         if (AbstractDungeon.player == null || AbstractDungeon.player.masterDeck == null) {
             return;
         }
-        Random rng;
-        try {
-            rng = AbstractDungeon.miscRng == null ? null : AbstractDungeon.miscRng.copy();
-        } catch (Throwable t) {
-            rng = null;
-        }
+        Random rng = Rng.copy(AbstractDungeon.miscRng);
         if (rng == null) {
             return;
         }
@@ -468,11 +475,12 @@ public final class RelicUpgradePreview {
         return h;
     }
 
-    /** 一次预测的结果：牌面、遗物、药水。 */
+    /** 一次预测的结果：牌面、遗物、药水，以及组装好的提示框内容（惰性构建）。 */
     static final class Payload {
         final List<AbstractCard> cards = new ArrayList<>();
         final List<AbstractRelic> relics = new ArrayList<>();
         final List<AbstractPotion> potions = new ArrayList<>();
+        ArrayList<PowerTip> tips;
 
         boolean isEmpty() {
             return cards.isEmpty() && relics.isEmpty() && potions.isEmpty();

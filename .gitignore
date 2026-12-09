@@ -28,3 +28,5 @@ Thumbs.db
 /ModTheSpire.json
 /agent-patch.json
 /.agent-compile-state.json
+# 本地编译验证脚本（含本机绝对路径）
+/build-verify.ps1

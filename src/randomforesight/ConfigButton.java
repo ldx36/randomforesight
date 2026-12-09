@@ -19,6 +19,8 @@ public class ConfigButton implements ScrollItem {
     private static final float HEIGHT = 46.0f;
     /** 行高：比开关高一点，和上面的选项拉开距离。 */
     private static final float PITCH = 96.0f;
+    private static final Color BG_HOVER = new Color(0.32f, 0.42f, 0.34f, 1.0f);
+    private static final Color BG_IDLE = new Color(0.16f, 0.16f, 0.18f, 1.0f);
 
     private final String label;
     private final float x;
@@ -48,7 +50,7 @@ public class ConfigButton implements ScrollItem {
     @Override
     public void render(SpriteBatch sb) {
         boolean hovered = this.hb.hovered;
-        sb.setColor(hovered ? new Color(0.32f, 0.42f, 0.34f, 1.0f) : new Color(0.16f, 0.16f, 0.18f, 1.0f));
+        sb.setColor(hovered ? BG_HOVER : BG_IDLE);
         sb.draw(ImageMaster.WHITE_SQUARE_IMG, this.x, this.y - HEIGHT * 0.5f * Settings.scale,
                 WIDTH * Settings.scale, HEIGHT * Settings.scale);
         sb.setColor(hovered ? Settings.GREEN_TEXT_COLOR : Color.WHITE);

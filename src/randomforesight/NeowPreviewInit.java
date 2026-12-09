@@ -101,7 +101,7 @@ public class NeowPreviewInit implements PostInitializeSubscriber {
             list.add(reset);
 
             panel.addUIElement(list);
-            BaseMod.registerModBadge(makeBadge(), Lang.modName(), "AI patch", Lang.modDesc(), panel);
+            BaseMod.registerModBadge(makeBadge(), Lang.modName(), "九梦", Lang.modDesc(), panel);
         } catch (Throwable ignored) {
         }
     }

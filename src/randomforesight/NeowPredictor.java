@@ -4,6 +4,7 @@ import com.megacrit.cardcrawl.cards.AbstractCard;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.helpers.CardLibrary;
 import com.megacrit.cardcrawl.helpers.PotionHelper;
+import com.megacrit.cardcrawl.helpers.PowerTip;
 import com.megacrit.cardcrawl.neow.NeowEvent;
 import com.megacrit.cardcrawl.neow.NeowReward;
 import com.megacrit.cardcrawl.potions.AbstractPotion;
@@ -13,6 +14,7 @@ import com.megacrit.cardcrawl.relics.NeowsLament;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * 用随机数的副本推算涅奥祝福的实际结果，全程不消耗真正的随机数。
@@ -48,9 +50,16 @@ public final class NeowPredictor {
                 case RANDOM_COLORLESS_2:
                     p.cards.addAll(colorlessCards(true));
                     break;
-                case THREE_SMALL_POTIONS:
-                    p.potions.addAll(potions());
+                case THREE_SMALL_POTIONS: {
+                    List<AbstractPotion> potions = randomPotions(3);
+                    p.potions.addAll(potions);
+                    for (AbstractPotion potion : potions) {
+                        if (potion != null) {
+                            p.potionTips.add(new PowerTip(potion.name, potion.description));
+                        }
+                    }
                     break;
+                }
                 case RANDOM_COMMON_RELIC: {
                     AbstractRelic r = relic(AbstractRelic.RelicTier.COMMON);
                     if (r != null) {
@@ -143,39 +152,54 @@ public final class NeowPredictor {
      * 所以临时把 cardRng 换成副本，算完后还原。
      */
     private static List<AbstractCard> colorlessCards(boolean rareOnly) {
-        List<AbstractCard> out = new ArrayList<>();
-        Random neowRng = copyOf(NeowEvent.rng);
         Random saved = AbstractDungeon.cardRng;
-        if (neowRng == null || saved == null) {
-            return out;
+        if (saved == null) {
+            return new ArrayList<>();
         }
         AbstractDungeon.cardRng = saved.copy();
         try {
-            List<AbstractCard> raw = new ArrayList<>();
-            for (int i = 0; i < 3; ++i) {
-                AbstractCard.CardRarity rarity = neowRng.randomBoolean(0.33f)
-                        ? AbstractCard.CardRarity.UNCOMMON : AbstractCard.CardRarity.COMMON;
-                if (rareOnly) {
-                    rarity = AbstractCard.CardRarity.RARE;
-                } else if (rarity == AbstractCard.CardRarity.COMMON) {
-                    rarity = AbstractCard.CardRarity.UNCOMMON;
-                }
-                AbstractCard card = AbstractDungeon.getColorlessCardFromPool(rarity);
-                int guard = 0;
-                while (card != null && raw.contains(card) && guard++ < 200) {
-                    card = AbstractDungeon.getColorlessCardFromPool(rarity);
-                }
-                if (card == null) {
-                    break;
-                }
-                raw.add(card);
-            }
+            List<AbstractCard> raw = drawColorless(rareOnly);
+            List<AbstractCard> out = new ArrayList<>(raw.size());
             for (AbstractCard c : raw) {
                 out.add(c.makeCopy());
             }
+            return out;
         } catch (Throwable ignored) {
         } finally {
             AbstractDungeon.cardRng = saved;
+        }
+        return new ArrayList<>();
+    }
+
+    /**
+     * 复刻一次无色牌三选一的取牌过程：稀有度用涅奥自己的随机数，
+     * 卡池取牌用当前的 {@code AbstractDungeon.cardRng}（调用方已换成副本）。
+     * 原版是「抽到重复就重抽」，这里保持一致，确保消耗的随机数个数相同。
+     */
+    private static List<AbstractCard> drawColorless(boolean rareOnly) {
+        List<AbstractCard> out = new ArrayList<>();
+        Random neowRng = copyOf(NeowEvent.rng);
+        if (neowRng == null) {
+            return out;
+        }
+        for (int i = 0; i < 3; ++i) {
+            AbstractCard.CardRarity rarity = neowRng.randomBoolean(0.33f)
+                    ? AbstractCard.CardRarity.UNCOMMON : AbstractCard.CardRarity.COMMON;
+            if (rareOnly) {
+                rarity = AbstractCard.CardRarity.RARE;
+            } else if (rarity == AbstractCard.CardRarity.COMMON) {
+                // 原版无色奖励把 COMMON 提升为 UNCOMMON
+                rarity = AbstractCard.CardRarity.UNCOMMON;
+            }
+            AbstractCard card = AbstractDungeon.getColorlessCardFromPool(rarity);
+            int guard = 0;
+            while (card != null && out.contains(card) && guard++ < 200) {
+                card = AbstractDungeon.getColorlessCardFromPool(rarity);
+            }
+            if (card == null) {
+                break;
+            }
+            out.add(card);
         }
         return out;
     }
@@ -188,28 +212,12 @@ public final class NeowPredictor {
      * 另外 returnRandomRelicKey 本身不消耗随机数，所以这里也不用动 relicRng。
      */
     public static AbstractRelic relic(AbstractRelic.RelicTier tier) {
-        ArrayList<String> common = AbstractDungeon.commonRelicPool;
-        ArrayList<String> uncommon = AbstractDungeon.uncommonRelicPool;
-        ArrayList<String> rare = AbstractDungeon.rareRelicPool;
-        ArrayList<String> shop = AbstractDungeon.shopRelicPool;
-        ArrayList<String> boss = AbstractDungeon.bossRelicPool;
-
-        AbstractDungeon.commonRelicPool = copyPool(common);
-        AbstractDungeon.uncommonRelicPool = copyPool(uncommon);
-        AbstractDungeon.rareRelicPool = copyPool(rare);
-        AbstractDungeon.shopRelicPool = copyPool(shop);
-        AbstractDungeon.bossRelicPool = copyPool(boss);
-        try {
-            return AbstractDungeon.returnRandomRelic(tier);
-        } catch (Throwable t) {
-            return null;
-        } finally {
-            AbstractDungeon.commonRelicPool = common;
-            AbstractDungeon.uncommonRelicPool = uncommon;
-            AbstractDungeon.rareRelicPool = rare;
-            AbstractDungeon.shopRelicPool = shop;
-            AbstractDungeon.bossRelicPool = boss;
-        }
+        return withCopiedPools(new Supplier<AbstractRelic>() {
+            @Override
+            public AbstractRelic get() {
+                return AbstractDungeon.returnRandomRelic(tier);
+            }
+        });
     }
 
     /**
@@ -235,6 +243,21 @@ public final class NeowPredictor {
     }
 
     public static AbstractRelic screenlessRelic(AbstractRelic.RelicTier tier) {
+        return withCopiedPools(new Supplier<AbstractRelic>() {
+            @Override
+            public AbstractRelic get() {
+                return AbstractDungeon.returnRandomScreenlessRelic(tier);
+            }
+        });
+    }
+
+    /**
+     * 在遗物池的副本上执行取遗物动作，算完把**原来的列表对象**放回去。
+     * 注意不能对原列表做 clear()/addAll() —— 那样一旦中途出问题就会把遗物池清空，
+     * 之后所有遗物奖励都会退化成 Circlet（看起来像“遗物池耗尽 / 未找到”）。
+     * returnRandomRelicKey 本身不消耗随机数（remove(0) 取预洗好的池子第一件），不用动 relicRng。
+     */
+    private static AbstractRelic withCopiedPools(Supplier<AbstractRelic> pick) {
         ArrayList<String> common = AbstractDungeon.commonRelicPool;
         ArrayList<String> uncommon = AbstractDungeon.uncommonRelicPool;
         ArrayList<String> rare = AbstractDungeon.rareRelicPool;
@@ -246,7 +269,7 @@ public final class NeowPredictor {
         AbstractDungeon.shopRelicPool = copyPool(shop);
         AbstractDungeon.bossRelicPool = copyPool(boss);
         try {
-            return AbstractDungeon.returnRandomScreenlessRelic(tier);
+            return pick.get();
         } catch (Throwable t) {
             return null;
         } finally {
@@ -313,29 +336,7 @@ public final class NeowPredictor {
 
     /** 只消耗当前 cardRng（可能是副本）上的随机数，复刻一次无色牌三选一的取牌过程。 */
     private static void simulateColorless(boolean rareOnly) {
-        Random neowRng = copyOf(NeowEvent.rng);
-        if (neowRng == null) {
-            return;
-        }
-        List<String> taken = new ArrayList<>();
-        for (int i = 0; i < 3; ++i) {
-            AbstractCard.CardRarity rarity = neowRng.randomBoolean(0.33f)
-                    ? AbstractCard.CardRarity.UNCOMMON : AbstractCard.CardRarity.COMMON;
-            if (rareOnly) {
-                rarity = AbstractCard.CardRarity.RARE;
-            } else if (rarity == AbstractCard.CardRarity.COMMON) {
-                rarity = AbstractCard.CardRarity.UNCOMMON;
-            }
-            AbstractCard card = AbstractDungeon.getColorlessCardFromPool(rarity);
-            int guard = 0;
-            while (card != null && taken.contains(card.cardID) && guard++ < 200) {
-                card = AbstractDungeon.getColorlessCardFromPool(rarity);
-            }
-            if (card == null) {
-                break;
-            }
-            taken.add(card.cardID);
-        }
+        drawColorless(rareOnly);
     }
 
     /** 随机数副本统一走 {@link Rng}，这里只保留一个名字方便阅读。 */

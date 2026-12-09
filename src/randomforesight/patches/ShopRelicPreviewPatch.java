@@ -18,13 +18,9 @@ public class ShopRelicPreviewPatch {
     @SpirePrefixPatch
     public static void Prefix(StoreRelic __instance) {
         try {
-            if (__instance == null || __instance.relic == null || __instance.isPurchased) {
-                return;
+            if (visible(__instance)) {
+                RelicUpgradePreview.queueTips(__instance.relic);
             }
-            if (!__instance.relic.hb.hovered) {
-                return;
-            }
-            RelicUpgradePreview.queueTips(__instance.relic);
         } catch (Throwable ignored) {
         }
     }
@@ -32,20 +28,15 @@ public class ShopRelicPreviewPatch {
     @SpirePostfixPatch
     public static void Postfix(StoreRelic __instance, Object[] __args) {
         try {
-            if (__instance == null || __instance.relic == null || __instance.isPurchased) {
-                return;
+            if (visible(__instance)) {
+                RelicPreviewSupport.render(__args, __instance.relic);
             }
-            if (!__instance.relic.hb.hovered) {
-                return;
-            }
-            if (__args.length == 0 || !(__args[0] instanceof SpriteBatch)) {
-                return;
-            }
-            SpriteBatch sb = (SpriteBatch) __args[0];
-            float top = __instance.relic.hb.cY + __instance.relic.hb.height * 0.5f;
-            float bottom = __instance.relic.hb.cY - __instance.relic.hb.height * 0.5f;
-            RelicUpgradePreview.render(sb, __instance.relic, __instance.relic.hb.cX, top, bottom);
         } catch (Throwable ignored) {
         }
+    }
+
+    /** 可预测且正被悬停：前缀与后缀共用的守卫。 */
+    private static boolean visible(StoreRelic store) {
+        return store != null && store.relic != null && !store.isPurchased && store.relic.hb.hovered;
     }
 }

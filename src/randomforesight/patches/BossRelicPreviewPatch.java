@@ -27,16 +27,9 @@ public class BossRelicPreviewPatch {
     public static void Postfix(BossRelicSelectScreen __instance, Object[] __args) {
         try {
             AbstractRelic hovered = hovered(__instance);
-            if (hovered == null) {
-                return;
+            if (hovered != null) {
+                RelicPreviewSupport.render(__args, hovered);
             }
-            if (__args.length == 0 || !(__args[0] instanceof SpriteBatch)) {
-                return;
-            }
-            SpriteBatch sb = (SpriteBatch) __args[0];
-            float top = hovered.hb.cY + hovered.hb.height * 0.5f;
-            float bottom = hovered.hb.cY - hovered.hb.height * 0.5f;
-            RelicUpgradePreview.render(sb, hovered, hovered.hb.cX, top, bottom);
         } catch (Throwable ignored) {
         }
     }
