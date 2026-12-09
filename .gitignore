@@ -1,0 +1,30 @@
+# Compiled classes (build output)
+*.class
+
+# Build / packaging scratch
+build/
+out/
+dist/
+.gradle/
+
+# JARs (releases are attached to GitHub releases, not committed)
+*.jar
+libs/*.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS
+.DS_Store
+Thumbs.db
+
+# ---- 本地开发工具残留，不要提交 ----
+# 启动器为补丁模组生成/维护的清单（仓库真正的清单在 resources/ModTheSpire.json）
+/ModTheSpire.json
+/agent-patch.json
+/.agent-compile-state.json

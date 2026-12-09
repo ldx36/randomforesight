@@ -1,0 +1,65 @@
+// Random Foresight —— 杀戮尖塔（Slay the Spire）Mod
+//
+// 编译需要三个第三方 jar，因版权原因不能提交进仓库，
+// 请把它们放到 libs/ 目录下（详见 libs/README.md）：
+//   libs/desktop-1.0.jar     游戏本体（Steam 安装目录）
+//   libs/ModTheSpire.jar     https://github.com/kiooeht/ModTheSpire
+//   libs/BaseMod.jar         https://github.com/daviscook477/BaseMod
+//
+// 构建：gradle build   →  build/libs/RandomForesight-<version>.jar
+
+plugins {
+    id 'java'
+}
+
+group = 'io.github.jiumeng'
+version = '1.0.0'
+
+// 游戏跑在 Java 8 上，必须用 8 编译
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // 只在编译期使用，不会被打进 mod jar
+    compileOnly fileTree(dir: 'libs', include: ['*.jar'])
+}
+
+sourceSets {
+    main {
+        java {
+            srcDirs = ['src']
+        }
+        resources {
+            // resources/ModTheSpire.json 会被打进 jar 根目录，ModTheSpire 靠它识别模组
+            srcDirs = ['resources']
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    // 必须保留调试信息（-g）：ModTheSpire 要从 LocalVariableTable 读取补丁方法的参数名
+    options.debug = true
+    options.debugOptions.debugLevel = 'source,lines,vars'
+    options.compilerArgs << '-Xlint:-options'
+}
+
+jar {
+    archiveFileName = "RandomForesight-${project.version}.jar"
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from sourceSets.main.output
+}
+
+// 直接把 jar 复制一份到 build/libs/RandomForesight.jar，方便丢进 mods/
+tasks.register('dist', Copy) {
+    dependsOn jar
+    from tasks.jar.archiveFile
+    into layout.buildDirectory.dir('libs')
+    rename { 'RandomForesight.jar' }
+}

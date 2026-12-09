@@ -1,0 +1,14 @@
+{
+  "modid": "RandomForesight",
+  "name": "随机数局外预测与涅奥祝福的预测重选",
+  "author_list": [
+    "九梦"
+  ],
+  "description": "只对能更改的随机结果做预测，并支持涅奥祝福重选。推算只用随机数副本、不消耗游戏随机数；触发那一刻本来就会显示、或选择前无法改变／无法确定的结果一律不做预测。",
+  "version": "1.0.0",
+  "sts_version": "12-18-2022",
+  "mts_version": "3.30.0",
+  "dependencies": [
+    "basemod"
+  ]
+}
