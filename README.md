@@ -2,9 +2,10 @@
 
 > 本仓库是 Random Foresight 的新官方源码仓库；旧仓库（ModinMobileSTS/SlaytheAmethystPlayerModCatalogue）已停止更新。
 
-A Slay the Spire mod that **previews the random outcomes you can still act on** — and lets you take back a Neow blessing and pick again.
-
 随机数局外预测与涅奥祝福的预测重选。
+
+A Slay the Spire mod that **previews the random outcomes you can still act on** — and lets you take back a Neow blessing and pick again. Every prediction runs on copies of the game's RNG and relic pools, so no real random number is ever consumed.
+
 ## What it predicts
 
 Only random results that still give you a choice. Anything that is shown to you the moment it happens, or that you cannot influence or know beforehand, is deliberately not predicted.

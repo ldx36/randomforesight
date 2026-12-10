@@ -8,6 +8,9 @@
   现在按事件类型分别取对应的那一套，恢复为与 1.0.0 一致的分工，且不会重复绘制。
 - **新增**：「蘑菇洞」开打选项的预测——战斗胜利后固定追加的遗物是奇异蘑菇，已拥有则改发 Circlet 头环。
   金币与战后常规奖励是战斗结束才生成的，选择前无法确定，因此不预测。
+- **修复**：换脸商人的随机面具预测恢复显示在第二个「交易」选项上（1.1.1 曾误判在第一个选项）；蘑菇洞、蒙面强盗在文本提示之外补上原版遗物详情（图标／名称／效果）。
+- **新增**：竞技场「战斗到底」选项的预测——稀有遗物、非稀有遗物各一件的详情与金币 +100。遗物在遗物池副本上推算，不消耗真实随机数、不改动真实遗物池。
+- **Added** — English language support: the mod name, description and in-game badge stay recognizable when the game language is set to English, and all UI strings follow the selected language. Prediction logic is unchanged.
 
 ## 1.1.0
 
