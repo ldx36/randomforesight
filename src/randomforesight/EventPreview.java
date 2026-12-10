@@ -12,6 +12,7 @@ import com.megacrit.cardcrawl.events.city.CursedTome;
 import com.megacrit.cardcrawl.events.city.MaskedBandits;
 import com.megacrit.cardcrawl.events.city.TheJoust;
 import com.megacrit.cardcrawl.events.exordium.DeadAdventurer;
+import com.megacrit.cardcrawl.events.exordium.Mushrooms;
 import com.megacrit.cardcrawl.events.exordium.ScrapOoze;
 import com.megacrit.cardcrawl.events.exordium.ShiningLight;
 import com.megacrit.cardcrawl.events.shrines.FaceTrader;
@@ -45,6 +46,8 @@ import java.util.List;
  *   <li>「换脸商人」：交易面孔得到哪张面具</li>
  *   <li>「蓝衣女子」：花钱买到的是哪几瓶药水</li>
  *   <li>「成瘾者」：付钱 / 拿 Shame 换到哪件遗物</li>
+ *   <li>「蒙面强盗」：开打后固定追加的遗物</li>
+ *   <li>「蘑菇洞」：开打后固定追加的遗物</li>
  * </ul>
  */
 public final class EventPreview {
@@ -86,6 +89,8 @@ public final class EventPreview {
                 addict(event, options);
             } else if (event instanceof MaskedBandits) {
                 bandits(event, options);
+            } else if (event instanceof Mushrooms) {
+                mushrooms(event, options);
             } else {
                 EventPreviewMore.render(sb, event, options);
             }
@@ -125,13 +130,55 @@ public final class EventPreview {
 
     /** 战斗胜利后额外加进奖励的遗物：红色面具；已经有时改发 Circlet 头环。 */
     private static String banditsRelic(boolean hasRedMask) {
-        AbstractRelic reward = RelicLibrary.getRelic(hasRedMask ? "Circlet" : "Red Mask");
-        String name = reward != null ? reward.name : (hasRedMask ? "Circlet" : "Red Mask");
-        if (!hasRedMask) {
+        return fixedBattleRelic("Red Mask", hasRedMask);
+    }
+
+    // ------------------------------------------------------------ 蘑菇（蘑菇洞）
+
+    /**
+     * 悬停蘑菇洞的「开打」选项时，给出**已经确定**的奖励：遗物固定是奇异蘑菇，
+     * 已拥有时换成 Circlet 头环。
+     *
+     * <p>金币（原版 {@code miscRng.random(20, 30)}）和战后常规奖励都是战斗结束才生成的，
+     * 选择前不能确定，所以不预测。</p>
+     *
+     * <p>原版这里只有两个选项（开打 / 中毒），没有第三个，所以判定 {@code size() >= 2}。</p>
+     */
+    private static void mushrooms(AbstractEvent event, List<LargeDialogOptionButton> options) {
+        if (!Integer.valueOf(0).equals(Reflect.get(event, "screenNum")) || options.size() < 2) {
+            return;
+        }
+        if (!isHovered(options.get(0))) {
+            return;
+        }
+        AbstractPlayer player = AbstractDungeon.player;
+        boolean hasOddMushroom = player != null && player.hasRelic("Odd Mushroom");
+        String key = "mushrooms|" + AbstractDungeon.floorNum + "|" + hasOddMushroom;
+        ArrayList<PowerTip> tips = PreviewCache.TIPS.get(event, key, () -> {
+            ArrayList<PowerTip> t = new ArrayList<>();
+            String relic = fixedBattleRelic("Odd Mushroom", hasOddMushroom);
+            if (relic != null) {
+                t.add(new PowerTip(Mushrooms.NAME, relic));
+            }
+            return t;
+        });
+        showTips(tips);
+    }
+
+    /**
+     * 战斗胜利后固定追加的那件遗物：没有就给 {@code relicId}，已经有了就改发 Circlet。
+     *
+     * <p>蒙面强盗（红色面具）和蘑菇洞（奇异蘑菇）是同一套原版逻辑：
+     * {@code player.hasRelic(x) ? new Circlet() : new X()}，所以共用这一个。</p>
+     */
+    private static String fixedBattleRelic(String relicId, boolean alreadyOwned) {
+        AbstractRelic reward = RelicLibrary.getRelic(alreadyOwned ? "Circlet" : relicId);
+        String name = reward != null ? reward.name : (alreadyOwned ? "Circlet" : relicId);
+        if (!alreadyOwned) {
             return Lang.relicGain(name);
         }
-        AbstractRelic owned = RelicLibrary.getRelic("Red Mask");
-        return Lang.relicInstead(owned != null ? owned.name : "Red Mask", name);
+        AbstractRelic owned = RelicLibrary.getRelic(relicId);
+        return Lang.relicInstead(owned != null ? owned.name : relicId, name);
     }
 
     // ---------------------------------------------------------------- 微光

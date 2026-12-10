@@ -46,7 +46,7 @@ public class LateOverlayRenderPatch {
                 // 事件有两套对话框，选项落在哪一套取决于事件类型，两个钩子分工，各画一次，不能重复：
                 // 图片事件（AbstractImageEvent）的选项写在自己实例上的 imageEventText.optionList，
                 //   由 GenericDialogRenderPatch 在对话框渲染时处理；
-                // 文本事件（死亡冒险家、蒙面强盗、蘑菇、神秘球体）写进 RoomEventDialog 的静态列表，
+                // 文本事件（死亡冒险家、蒙面强盗、神秘圆球）写进 RoomEventDialog 的静态列表，
                 //   那个对话框不走 GenericEventDialog.render，只能在整帧最后补画，否则会被后续图层压住。
                 AbstractEvent event = room.event;
                 if (event != null && !(event instanceof AbstractImageEvent)) {
