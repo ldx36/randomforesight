@@ -5,6 +5,8 @@ import com.evacipated.cardcrawl.modthespire.lib.SpirePatch2;
 import com.evacipated.cardcrawl.modthespire.lib.SpirePostfixPatch;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.events.AbstractEvent;
+import com.megacrit.cardcrawl.events.AbstractImageEvent;
+import com.megacrit.cardcrawl.events.RoomEventDialog;
 import com.megacrit.cardcrawl.neow.NeowRoom;
 import com.megacrit.cardcrawl.rooms.AbstractRoom;
 import com.megacrit.cardcrawl.rooms.EventRoom;
@@ -41,11 +43,14 @@ public class LateOverlayRenderPatch {
             AbstractRoom room = AbstractDungeon.getCurrRoom();
             if (room instanceof EventRoom || room instanceof NeowRoom) {
                 NeowState.renderPreviews(sb);
-                // 12-18-2022 里所有事件（含文本事件）的选项都写在 imageEventText 的实例列表里，
-                // RoomEventDialog.optionList 是遗留静态列表，内容可能属于上一个房间，不能用。
+                // 事件有两套对话框，选项落在哪一套取决于事件类型，两个钩子分工，各画一次，不能重复：
+                // 图片事件（AbstractImageEvent）的选项写在自己实例上的 imageEventText.optionList，
+                //   由 GenericDialogRenderPatch 在对话框渲染时处理；
+                // 文本事件（死亡冒险家、蒙面强盗、蘑菇、神秘球体）写进 RoomEventDialog 的静态列表，
+                //   那个对话框不走 GenericEventDialog.render，只能在整帧最后补画，否则会被后续图层压住。
                 AbstractEvent event = room.event;
-                if (event != null && event.imageEventText != null) {
-                    EventPreview.render(sb, event.imageEventText.optionList);
+                if (event != null && !(event instanceof AbstractImageEvent)) {
+                    EventPreview.render(sb, RoomEventDialog.optionList);
                 }
             }
             if (AbstractDungeon.screen == AbstractDungeon.CurrentScreen.GRID) {

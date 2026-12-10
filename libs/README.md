@@ -12,7 +12,7 @@
 放好之后在仓库根目录执行：
 
 ```bash
-gradle build     # 产物：build/libs/RandomForesight-1.1.0.jar
+gradle build     # 产物：build/libs/RandomForesight-1.1.1.jar
 gradle dist      # 额外复制一份 build/libs/RandomForesight.jar
 ```
 

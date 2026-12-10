@@ -13,7 +13,7 @@ plugins {
 }
 
 group = 'io.github.jiumeng'
-version = '1.1.0'
+version = '1.1.1'
 
 // 游戏跑在 Java 8 上，必须用 8 编译
 java {
