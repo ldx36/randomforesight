@@ -8,6 +8,7 @@ import com.megacrit.cardcrawl.core.Settings;
 import com.megacrit.cardcrawl.dungeons.AbstractDungeon;
 import com.megacrit.cardcrawl.events.AbstractEvent;
 import com.megacrit.cardcrawl.events.city.Addict;
+import com.megacrit.cardcrawl.events.city.Colosseum;
 import com.megacrit.cardcrawl.events.city.CursedTome;
 import com.megacrit.cardcrawl.events.city.MaskedBandits;
 import com.megacrit.cardcrawl.events.city.TheJoust;
@@ -47,7 +48,8 @@ import java.util.List;
  *   <li>「蓝衣女子」：花钱买到的是哪几瓶药水</li>
  *   <li>「成瘾者」：付钱 / 拿 Shame 换到哪件遗物</li>
  *   <li>「蒙面强盗」：开打后固定追加的遗物</li>
- *   <li>「蘑菇洞」：开打后固定追加的遗物</li>
+ *   <li>「蘑菇洞」：开打后固定追加的遗物（含详情）</li>
+ *   <li>「竞技场」：选择「战斗到底」能拿到的遗物与金币</li>
  * </ul>
  */
 public final class EventPreview {
@@ -75,6 +77,8 @@ public final class EventPreview {
                 shiningLight(sb, event, options);
             } else if (event instanceof TheJoust) {
                 joust(event, options);
+            } else if (event instanceof Colosseum) {
+                colosseum(event, options);
             } else if (event instanceof ScrapOoze) {
                 scrapOoze(sb, event, options);
             } else if (event instanceof DeadAdventurer) {
@@ -123,6 +127,8 @@ public final class EventPreview {
             if (relic != null) {
                 t.add(new PowerTip(MaskedBandits.NAME, relic));
             }
+            // 和蘑菇洞一样，文本提示之外再给原版遗物详情（图标 + 名字 + 效果）
+            t.addAll(relicTips(RelicLibrary.getRelic(hasRedMask ? "Circlet" : "Red Mask")));
             return t;
         });
         showTips(tips);
@@ -160,6 +166,8 @@ public final class EventPreview {
             if (relic != null) {
                 t.add(new PowerTip(Mushrooms.NAME, relic));
             }
+            // 文本提示之外再给原版遗物详情（图标 + 名字 + 效果）
+            t.addAll(relicTips(RelicLibrary.getRelic(hasOddMushroom ? "Circlet" : "Odd Mushroom")));
             return t;
         });
         showTips(tips);
@@ -236,6 +244,31 @@ public final class EventPreview {
         boolean win = hovered == 1 ? ownerWins : !ownerWins;
         ArrayList<PowerTip> tips = new ArrayList<>();
         tips.add(new PowerTip(TheJoust.NAME, win ? Lang.win() : Lang.lose()));
+        showTips(tips);
+    }
+
+    // -------------------------------------------------------------- 竞技场
+
+    /**
+     * 原版 Colosseum 打完奴隶贩子后进入 POST_COMBAT 屏，第二个选项「战斗到底」会：
+     * 清空奖励 → 加稀有遗物 → 加非稀有遗物 → 加 100 金币 → 标记为精英战。
+     * 遗物池在开局已洗好，取件只做 remove(0) 不消耗随机数；这里用遗物池副本推算，
+     * 真实遗物池、真实随机数都不动。
+     */
+    private static void colosseum(AbstractEvent event, List<LargeDialogOptionButton> options) {
+        if (!"POST_COMBAT".equals(String.valueOf(Reflect.get(event, "screen")))
+                || options.size() < 2 || !isHovered(options.get(1))) {
+            return;
+        }
+        ArrayList<PowerTip> tips = PreviewCache.TIPS.get(event,
+                "colosseum|" + AbstractDungeon.floorNum,
+                () -> {
+                    ArrayList<PowerTip> t = new ArrayList<>();
+                    t.add(new PowerTip(Colosseum.NAME, Lang.goldGain(100)));
+                    t.addAll(relicTips(NeowPredictor.relic(AbstractRelic.RelicTier.RARE)));
+                    t.addAll(relicTips(NeowPredictor.relic(AbstractRelic.RelicTier.UNCOMMON)));
+                    return t;
+                });
         showTips(tips);
     }
 
@@ -457,8 +490,8 @@ public final class EventPreview {
         if (!"MAIN".equals(String.valueOf(Reflect.get(event, "screen")))) {
             return;
         }
-        // MAIN 屏 0 号是交易（换脸），1 号是离开
-        if (hoveredIndex(options, 2) != 0) {
+        // MAIN 屏 0 号是触碰，1 号是交易（换脸），2 号是离开
+        if (hoveredIndex(options, 2) != 1) {
             return;
         }
         AbstractPlayer player = AbstractDungeon.player;

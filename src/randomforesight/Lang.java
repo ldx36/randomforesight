@@ -9,8 +9,10 @@ public final class Lang {
     }
 
     public static boolean zh() {
-        String l = String.valueOf(Settings.language);
-        return "ZHS".equals(l) || "ZHT".equals(l);
+        // 直接比较枚举常量：不依赖 toString()，Settings.language 为空时也不会误判，
+        // 游戏切换语言后判断始终可靠。
+        return Settings.language == Settings.GameLanguage.ZHS
+                || Settings.language == Settings.GameLanguage.ZHT;
     }
 
     public static String undoOption() {
@@ -131,13 +133,19 @@ public final class Lang {
         return zh() ? "还能拿 " + runs + " 次" : runs + " more";
     }
 
+    /**
+     * 游戏内徽章的悬停名称。徽章贴图是全透明的，只靠这行文字辨认模组：
+     * 英文游戏下也保留中文名，中文用户才不会「认不出这个 mod」。中文环境文案保持原样。
+     */
     public static String modName() {
-        return zh() ? "随机数局外预测与涅奥祝福的预测重选" : "Random Foresight";
+        return zh() ? "随机数局外预测与涅奥祝福的预测重选"
+                : "Random Foresight (随机数局外预测与涅奥祝福的预测重选)";
     }
 
     public static String modDesc() {
         return zh()
                 ? "悬停显示随机结果（涅奥祝福、变牌、随机遗物、篝火、事件），并支持涅奥祝福撤回重选。"
-                : "Hover to see random outcomes (Neow, transforms, relics, campfire, events); Neow blessings can be undone and re-picked.";
+                : "Hover to see random outcomes (Neow, transforms, relics, campfire, events); "
+                        + "Neow blessings can be undone and re-picked. (随机数局外预测与涅奥祝福的预测重选)";
     }
 }
